@@ -8,6 +8,13 @@
  *   FROM_EMAIL       required — verified Resend sender, e.g.
  *                    "Cool Bird Counseling <website@notify.coolbirdcounseling.com>"
  *   TURNSTILE_SECRET optional — enables Cloudflare Turnstile verification
+ *   HEALTH_TOKEN     optional, secret that enables the daily health check
+ *   HEALTH_TO        optional, where health checks go (never the practice inbox)
+ *
+ * Health check: POST with header "x-health-token: <HEALTH_TOKEN>" and a name,
+ * email and message. It sends one email to HEALTH_TO with a "[Health check]"
+ * subject and never touches the practice inbox. A wrong token gets a 401 and
+ * sends nothing.
  */
 
 const json = (data, status = 200) =>
@@ -19,6 +26,14 @@ const json = (data, status = 200) =>
 const esc = (s = '') =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
            .replace(/"/g, '&quot;');
+
+// Constant-time compare so the health token can't be guessed by timing.
+function sameToken(a = '', b = '') {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
 
@@ -84,6 +99,12 @@ export async function onRequestPost({ request, env }) {
   // Honeypot: real people never fill this in.
   if (data.company) return json({ ok: true });
 
+  // A health check with a wrong or missing token is refused outright, so a
+  // misconfigured monitor can never land a test in the practice inbox.
+  const healthHeader = request.headers.get('x-health-token');
+  const health = healthHeader !== null && sameToken(healthHeader, env.HEALTH_TOKEN || '');
+  if (healthHeader !== null && !health) return json({ ok: false, error: 'Unauthorized.' }, 401);
+
   const name = String(data.name || '').trim().slice(0, 120);
   const email = String(data.email || '').trim().slice(0, 200);
   const phone = String(data.phone || '').trim().slice(0, 60);
@@ -94,7 +115,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   // Optional Turnstile check
-  if (env.TURNSTILE_SECRET) {
+  if (env.TURNSTILE_SECRET && !health) {
     const token = data['cf-turnstile-response'];
     const ip = request.headers.get('CF-Connecting-IP') || '';
     const body = new FormData();
@@ -109,6 +130,10 @@ export async function onRequestPost({ request, env }) {
 
   if (!env.RESEND_API_KEY || !env.TO_EMAIL || !env.FROM_EMAIL) {
     return json({ ok: false, error: 'Email is not configured yet.' }, 500);
+  }
+
+  if (health && !env.HEALTH_TO) {
+    return json({ ok: false, error: 'HEALTH_TO is not set.' }, 500);
   }
 
   const when = new Date().toLocaleString('en-US', {
@@ -129,9 +154,9 @@ export async function onRequestPost({ request, env }) {
     },
     body: JSON.stringify({
       from,
-      to: [env.TO_EMAIL],
+      to: [health ? env.HEALTH_TO : env.TO_EMAIL],
       reply_to: email,
-      subject: `New inquiry from ${name}`,
+      subject: `${health ? '[Health check] ' : ''}New inquiry from ${name}`,
       html: template({ name, email, phone, message, when }),
       text: `New inquiry from ${name}\n\nEmail: ${email}\nPhone: ${phone || '—'}\n\n${message}\n\nSent ${when}`,
     }),
