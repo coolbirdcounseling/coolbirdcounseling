@@ -19,7 +19,7 @@ People sometimes show up with notes, a timeline, a list of symptoms they looked 
 
 ## What I'll ask about
 
-Some history — where you grew up, who's in your life now, what your work and sleep and substance use look like. Some current picture — what's been happening in the last few weeks and what made you reach out now rather than six months ago. And some direction — what you'd want to be different, even vaguely.
+Some history: where you grew up, who's in your life now, what your work and sleep and substance use look like. Some current picture: what's been happening in the last few weeks and what made you reach out now rather than six months ago. And some direction: what you'd want to be different, even vaguely.
 
 That last one matters more than people expect. "I want to stop feeling like this" is a real answer. So is "I want my partner to stop worrying about me." We can work with either.
 

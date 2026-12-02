@@ -17,7 +17,7 @@ That belief keeps people out of the room for years. It's also not how I work.
 
 ## The two approaches, briefly
 
-**Abstinence-based** work takes stopping entirely as the goal. It's the model behind most twelve-step programs and most residential treatment, and for many people it's exactly right — particularly where use has become dangerous, or where moderation has been tried repeatedly and hasn't held.
+**Abstinence-based** work takes stopping entirely as the goal. It's the model behind most twelve-step programs and most residential treatment, and for many people it's exactly right, particularly where use has become dangerous, or where moderation has been tried repeatedly and hasn't held.
 
 **Harm reduction** starts from where you are and works to reduce the damage. That might mean using less, using more safely, not using alone, separating use from driving, protecting sleep, or keeping naloxone in the house. Abstinence stays available as a goal; it just isn't a prerequisite for getting help.
 
@@ -31,7 +31,7 @@ You don't have to know which one you are on the first call.
 
 ## What we'd actually do
 
-We start with an honest inventory — what you use, how much, when, and what it does for you. That last part matters. Substances usually work, at least at first, and pretending otherwise makes the conversation useless.
+We start with an honest inventory: what you use, how much, when, and what it does for you. That last part matters. Substances usually work, at least at first, and pretending otherwise makes the conversation useless.
 
 Then we look at cost. Sleep, relationships, money, work, health, self-respect. Not to build a case against you, but because most people haven't added it up in one place.
 
@@ -43,4 +43,4 @@ I'll be direct when I think it is: withdrawal that's medically dangerous, use du
 
 ## Starting
 
-If you've been putting off a call because you weren't ready to promise anything — you don't have to promise anything. Reach out and we'll figure out what you're actually aiming at.
+If you've been putting off a call because you weren't ready to promise anything, you don't have to promise anything. Reach out and we'll figure out what you're actually aiming at.

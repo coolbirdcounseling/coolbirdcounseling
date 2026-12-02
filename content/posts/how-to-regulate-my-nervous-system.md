@@ -2,7 +2,7 @@
 title: How to Regulate my Nervous System
 published: true
 date: 2026-09-03T00:00:00.000Z
-description: Grounding strategies for trauma and regulating your nervous system when you feel triggered
+description: 'Grounding strategies for trauma triggers: practical ways to steady your nervous system when dissociation, rage, or cravings start to sweep you downstream.'
 hero: pines
 heroAlt: A forest of pine trees
 tags:
