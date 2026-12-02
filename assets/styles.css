@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Cool Bird Counseling — shared stylesheet
+   Cool Bird Counseling: shared stylesheet
    Design tokens lifted from the original template build.
    Type: Brygada 1918 (serif, display + body) / Outfit (sans, UI + buttons)
    ========================================================================== */
@@ -13,7 +13,7 @@
   --mint:       #87b6a5;  /* logo circle, hairlines */
   --terracotta: #b25d2d;  /* form submit, sparing accent */
 
-  /* Colorado extension — harmonised with the original five */
+  /* Colorado extension, harmonized with the original five */
   --spruce:    #2f4038;  /* deep evergreen, ridgelines and dark bands */
   --sandstone: #c08b62;  /* Flatirons rock, warm mid-tone */
   --aspen:     #d2a03f;  /* autumn aspen gold, used sparingly */
@@ -128,7 +128,7 @@ p:last-child { margin-bottom: 0; }
   padding-block: 0.375rem; border-bottom: 2px solid transparent;
 }
 .nav a:hover { color: var(--sage); border-bottom-color: var(--mint); }
-.nav a[aria-current="page"] { border-bottom-color: var(--sage); color: var(--sage); }
+.nav a[aria-current] { border-bottom-color: var(--sage); color: var(--sage); }
 
 .nav-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .nav-toggle__btn {
@@ -163,7 +163,7 @@ p:last-child { margin-bottom: 0; }
 
 /* Safety Plan action row. The two buttons were bare inline-blocks, so each
    sized to its own label and they stacked with a ragged left edge.
-   inline-grid with 1fr columns sizes both to the wider label — equal width
+   inline-grid with 1fr columns sizes both to the wider label: equal width
    without stretching to fill the form, which made them read as two slabs. */
 .sp__actions {
   display: flex; flex-wrap: wrap; gap: 0.875rem; margin-top: 1.75rem;
@@ -207,19 +207,20 @@ article .wrap.narrow hr {
 
 /* ---------- hero -------------------------------------------------------- */
 
-/* The couch photo sits flush to the bottom of the hero at full width, exactly as
-   in the original build; copy lives above it against the wall in the upper half. */
+/* Pikes Peak over Garden of the Gods sits flush to the bottom of the hero at full
+   width; copy lives above it in the pale sky. */
 .hero {
   position: relative;
-  /* #d5d8d2 is sampled from the photo's wall, so the join is seamless. */
-  background-color: #d5d8d2;
-  background-image: url("hero-couch.webp");
+  /* #d8d9d6 is the sky the photo fades to at its top edge, so the join is invisible. */
+  background-color: #d8d9d6;
+  background-image: url("hero-springs.jpg");
+  background-image: image-set(url("hero-springs.webp") type("image/webp"), url("hero-springs.jpg") type("image/jpeg"));
   background-repeat: no-repeat;
   background-position: center bottom;
   background-size: 100% auto;
   text-align: center;
-  /* The couch starts 32.6% down a 1920x699 photo, i.e. ~24.5vw up from the
-     hero's bottom edge — pad past that so the copy never sits on the cushions. */
+  /* The summit starts ~24% down a 1920x640 photo, i.e. ~25vw up from the hero's
+     bottom edge, so pad past that so the copy stays in open sky. */
   padding-block: clamp(3rem, 6vw, 5rem) 27vw;
   min-height: 46vw;
 }
@@ -365,10 +366,100 @@ article .wrap.narrow hr {
 }
 .site-footer__crisis a { color: #fff; }
 
+.focus-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: clamp(.75rem, 1.4vw, 1.125rem); margin-top: 2.75rem;
+}
+.focus-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 1.75rem 1.1rem 1.4rem; background: #fff; color: var(--body); text-decoration: none;
+  border: 1px solid rgba(56,61,57,.12); border-top: 3px solid var(--sandstone);
+  box-shadow: 0 1px 2px rgba(47,64,56,.05);
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.focus-card:nth-child(4n+2) { border-top-color: var(--alpine); }
+.focus-card:nth-child(4n+3) { border-top-color: var(--aspen); }
+.focus-card:nth-child(4n+4) { border-top-color: var(--sage); }
+.focus-card strong {
+  display: block; font-family: var(--serif); font-style: italic; font-weight: 500;
+  font-size: 1.3125rem; line-height: 1.2; color: var(--ink); margin-bottom: .55em;
+}
+.focus-card span { display: block; font-size: .9rem; line-height: 1.5; flex: 1; }
+.focus-card::after {
+  content: "Read more \2192"; margin-top: 1.1rem; font-family: var(--sans); font-size: .75rem;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--sage);
+}
+.focus-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(47,64,56,.13); }
+.focus-card:hover strong, .focus-card:hover::after { color: var(--terracotta); }
+@media (max-width: 1000px) { .focus-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .focus-card { transition: none; } .focus-card:hover { transform: none; } }
+
+/* ---------- focus page layouts ----------------------------------------- */
+.flow h2 { margin-top: 2.5rem; }
+.flow .wrap > h2:first-child { margin-top: 0; }
+
+.page-head--split {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 4.5rem); align-items: end; text-align: left;
+  padding-bottom: clamp(2rem, 4vw, 3rem); margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  border-bottom: 1px solid var(--rule);
+}
+.page-head--split h1 { margin: 0; }
+.page-head--split .eyebrow::after { margin-inline: 0; }
+.page-head--split .lede { margin: 0; max-width: none; border-left: 3px solid var(--sandstone); padding-left: 1.25rem; }
+
+.band2 {
+  display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: clamp(1.5rem, 5vw, 4rem); align-items: center;
+}
+.band2 h2 { margin-top: 0; }
+.band2 .ticks li:last-child { margin-bottom: 0; }
+
+.steps {
+  list-style: none; margin: 3rem 0 0; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: clamp(1.5rem, 3vw, 2.5rem);
+}
+.steps li { border-top: 1px solid rgba(255,255,255,.28); padding-top: 1.25rem; }
+.steps__n { font-family: var(--serif); font-style: italic; font-size: 2.25rem; line-height: 1; color: var(--aspen); display: block; margin-bottom: .6rem; }
+.steps h3 { margin-bottom: .4em; }
+.steps p { font-size: .9375rem; margin: 0; }
+.section--spruce a { color: var(--alpine); }
+
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.25rem, 3vw, 2rem); }
+.duo .framed { border-top: 3px solid var(--sandstone); }
+.duo .framed + .framed { border-top-color: var(--alpine); }
+.duo h2 { font-size: clamp(1.375rem, 2.4vw, 1.75rem); margin-top: 0; }
+
+.pull { padding-block: clamp(2.5rem, 6vw, 4.5rem); }
+.pull p {
+  max-width: 46rem; margin: 0 auto; text-align: center; font-family: var(--serif); font-style: italic;
+  font-size: clamp(1.375rem, 3vw, 2rem); line-height: 1.35; color: var(--ink);
+}
+.pull p::before { content: ""; display: block; width: 3rem; height: 3px; background: var(--sandstone); margin: 0 auto 1.5rem; }
+
+.hard { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; margin-top: 2.5rem; background: rgba(56,61,57,.14); border: 1px solid rgba(56,61,57,.14); }
+.hard > div { grid-column: span 2; background: var(--cream); padding: 1.5rem 1.5rem 1.6rem; }
+.hard > div:nth-child(n+4) { grid-column: span 3; }
+.hard h3 { font-size: 1.1875rem; margin-bottom: .4em; }
+.hard p { font-size: .9375rem; margin: 0; }
+
+.rate { border-block: 1px solid var(--rule); padding-block: clamp(1.75rem, 4vw, 2.5rem); }
+.rate__in { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem 2.5rem; flex-wrap: wrap; }
+.rate__in p { margin: 0; flex: 1 1 22rem; }
+.rate__in strong { font-family: var(--serif); font-size: 1.75rem; color: var(--sage); margin-right: .25rem; }
+.rate__crisis { margin: 1rem auto 0; font-size: .875rem; opacity: .8; }
+
+@media (max-width: 820px) {
+  .page-head--split, .band2, .duo { grid-template-columns: 1fr; }
+  .page-head--split { align-items: start; }
+  .hard { grid-template-columns: 1fr; }
+  .hard > div, .hard > div:nth-child(n+4) { grid-column: auto; }
+}
+
 /* ---------- responsive -------------------------------------------------- */
 
 @media (max-width: 820px) {
-  /* Fill the viewport so the couch anchors the fold with no gap beneath it.
+  /* Fill the viewport so the mountains anchor the fold with no gap beneath it.
      svh accounts for mobile browser chrome; vh is the fallback. */
   .hero {
     /* Header is a deterministic 5rem + 1px border, so the hero can claim
@@ -376,12 +467,12 @@ article .wrap.narrow hr {
        vh is the fallback for older engines. */
     min-height: calc(100vh - 5rem - 1px);
     min-height: calc(100svh - 5rem - 1px);
-    padding-block: clamp(2rem, 7vw, 3.25rem) 42vw;
+    padding-block: clamp(2rem, 7vw, 3.25rem) 46vw;
     display: flex;
     align-items: center;
-    /* Oversized so the couch reads as an anchor rather than a thin ribbon.
-       The arms crop; the seat stays centred. */
-    background-size: 140% auto;
+    /* Oversized so the mountains read as an anchor rather than a thin ribbon.
+       The edges crop; the summit stays centered. */
+    background-size: 175% auto;
     background-position: center bottom;
   }
   .hero__inner { width: 100%; }
@@ -394,7 +485,7 @@ article .wrap.narrow hr {
   }
   .nav ul { flex-direction: column; align-items: stretch; gap: 0; padding: 0 var(--gutter) 1rem; }
   .nav a { display: block; padding: 0.9rem 0; border-bottom: 1px solid rgba(56,61,57,.08); }
-  .nav a:hover, .nav a[aria-current="page"] { border-bottom-color: rgba(56,61,57,.08); }
+  .nav a:hover, .nav a[aria-current] { border-bottom-color: rgba(56,61,57,.08); }
   .nav-toggle:checked ~ .nav { max-height: 26rem; }
   .site-header__inner { position: relative; }
 }
@@ -414,7 +505,7 @@ article .wrap.narrow hr {
 
 
 /* ==========================================================================
-   Colorado layer — layered ridgelines, alpine bands, natural accents.
+   Colorado layer: layered ridgelines, alpine bands, natural accents.
    All vector and CSS: no extra image weight.
    ========================================================================== */
 
@@ -439,7 +530,7 @@ article .wrap.narrow hr {
 .section--photo a { color: var(--alpine); }
 .section--photo a:hover { color: var(--aspen); }
 
-/* slim full-bleed band — a glimpse, not a hero */
+/* slim full-bleed band: a glimpse, not a hero */
 .photostrip {
   height: clamp(140px, 18vw, 240px);
   background-size: cover; background-position: center 60%; background-repeat: no-repeat;
@@ -456,7 +547,7 @@ article .wrap.narrow hr {
 .photostrip--pines  { background-image: url("co-pines.webp"); }
 .photostrip--valley { background-image: url("co-valley.webp"); }
 
-/* page banner — sits under a page head, taller than a strip, still restrained */
+/* page banner: sits under a page head, taller than a strip, still restrained */
 .banner {
   height: clamp(190px, 24vw, 320px);
   background-size: cover; background-position: center 55%; background-repeat: no-repeat;
@@ -472,6 +563,28 @@ article .wrap.narrow hr {
 .banner--basin  { background-image: url("co-basin.webp"); }
 .banner--trail  { background-image: url("co-trail.webp"); }
 .banner--valley { background-image: url("co-valley.webp"); }
+/* Newer banners ship a JPEG fallback; browsers that can't read the typed
+   image-set drop that declaration and keep the JPEG. */
+.banner--ridge  { background-image: url("co-ridge.jpg");
+                  background-image: image-set(url("co-ridge.webp") type("image/webp"), url("co-ridge.jpg") type("image/jpeg")); }
+.banner--grove  { background-image: url("co-grove.jpg");
+                  background-image: image-set(url("co-grove.webp") type("image/webp"), url("co-grove.jpg") type("image/jpeg")); }
+.banner--path   { background-image: url("co-path.jpg");
+                  background-image: image-set(url("co-path.webp") type("image/webp"), url("co-path.jpg") type("image/jpeg")); }
+.banner--redrock { background-image: url("co-redrock.jpg");
+                  background-image: image-set(url("co-redrock.webp") type("image/webp"), url("co-redrock.jpg") type("image/jpeg")); }
+.banner--dusk { background-image: url("co-dusk.jpg");
+                  background-image: image-set(url("co-dusk.webp") type("image/webp"), url("co-dusk.jpg") type("image/jpeg")); }
+.banner--meadow { background-image: url("co-meadow.jpg");
+                  background-image: image-set(url("co-meadow.webp") type("image/webp"), url("co-meadow.jpg") type("image/jpeg")); }
+.banner--haze { background-image: url("co-haze.jpg");
+                  background-image: image-set(url("co-haze.webp") type("image/webp"), url("co-haze.jpg") type("image/jpeg")); }
+.banner--town { background-image: url("co-town.jpg");
+                  background-image: image-set(url("co-town.webp") type("image/webp"), url("co-town.jpg") type("image/jpeg")); }
+.banner--bloom { background-image: url("co-bloom.jpg");
+                  background-image: image-set(url("co-bloom.webp") type("image/webp"), url("co-bloom.jpg") type("image/jpeg")); }
+.banner--canyon { background-image: url("co-canyon.jpg");
+                  background-image: image-set(url("co-canyon.webp") type("image/webp"), url("co-canyon.jpg") type("image/jpeg")); }
 
 /* Breathing room whenever a photo band is followed by content.
    !important is deliberate: several of these sections carry an inline
@@ -507,7 +620,7 @@ article .wrap.narrow hr {
   text-align: center; max-width: 34rem; margin-inline: auto;
 }
 
-/* native accordion for the homepage FAQ — no JS */
+/* native accordion for the homepage FAQ, no JS */
 .qa { border-bottom: 1px solid rgba(56,61,57,.12); }
 .qa summary {
   cursor: pointer; list-style: none; padding: 1.1rem 2rem 1.1rem 0; position: relative;
