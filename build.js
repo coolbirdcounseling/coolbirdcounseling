@@ -12,7 +12,7 @@ const BIRD = "M38.58 62.8C38.79 61.92 38.96 61.22 39.14 60.52C40.16 56.44 39.85 
    cbc-logo.svg is the dark version; cbc-logo-rev.svg is the reversed (white) one. */
 const mark = (variant) =>
   `<img src="assets/cbc-logo${variant === 'light' ? '-rev' : ''}.svg" width="166" height="70"
-        alt="Cool Bird Counseling — a peaceful bird on a branch with a soft green circle behind it">`;
+        alt="Cool Bird Counseling logo: a peaceful bird on a branch with a soft green circle behind it">`;
 
 const SITE = 'https://www.coolbirdcounseling.com';
 
@@ -27,11 +27,17 @@ const analytics = GA_ID ? `
   gtag('js', new Date());
   /* GA4 discards IP addresses on its own, so anonymize_ip is a no-op here and
      is left out. These two are not defaults and matter for a health practice:
-     no Google Signals cross-device/demographic data, no ad personalisation. */
+     no Google Signals cross-device/demographic data, no ad personalization. */
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied',
                                ad_personalization: 'denied' });
   gtag('config', '${GA_ID}', { allow_google_signals: false, allow_ad_personalization_signals: false });
 </script>` : '';
+
+// /assets/* is cached for a year (see _headers), so the stylesheet URL carries a
+// hash of its contents. Any CSS change gets a new URL and reaches returning visitors.
+const CSS_V = require('crypto').createHash('md5')
+  .update(fs.readFileSync(path.join(__dirname, 'assets/styles.css')))
+  .digest('hex').slice(0, 8);
 
 const NAV = [
   ['index.html',     'Home'],
@@ -44,6 +50,11 @@ const NAV = [
 ];
 
 const FOOTER_EXTRA = [
+  ['service-addiction-counseling.html', 'Addiction Counseling'],
+  ['service-grief-counseling.html',    'Grief Counseling'],
+  ['service-pet-loss-grief.html',      'Pet Loss'],
+  ['counseling-colorado-springs.html', 'Colorado Springs Office'],
+  ['online-therapy-colorado.html',     'Online Therapy'],
   ['faq.html',           'FAQ'],
   ['safety-plan.html',   'Safety Plan'],
   ['privacy-policy.html','Privacy Policy'],
@@ -74,8 +85,16 @@ const ORG = {
   ],
   availableService: ['Addiction counseling', 'Mental health therapy', 'Grief counseling',
                      'Substance use assessment', 'Clinical supervision'],
+  knowsAbout: ['Addiction counseling', 'Substance use', 'Grief and bereavement', 'Depression',
+               'Anxiety', 'Trauma', 'Anger', 'Codependency', 'Clinical supervision'],
+  image: SITE + '/assets/og-card.jpg',
+  logo: SITE + '/assets/icon-512.png',
   founder: { '@id': SITE + '/#kelly' },
 };
+const LICENSE = (name) => ({
+  '@type': 'EducationalOccupationalCredential', credentialCategory: 'license', name,
+  recognizedBy: { '@type': 'GovernmentOrganization', name: 'Colorado Department of Regulatory Agencies' },
+});
 const PERSON = {
   '@type': 'Person',
   '@id': SITE + '/#kelly',
@@ -85,14 +104,43 @@ const PERSON = {
   email: 'kelly@coolbirdcounseling.com',
   telephone: '+1-303-351-1068',
   worksFor: { '@id': SITE + '/#practice' },
+  url: SITE + '/about',
+  image: SITE + '/assets/kelly-faus.webp',
   alumniOf: ['Adams State University', 'University of Northern Colorado'],
+  hasCredential: [LICENSE('Licensed Professional Counselor (LPC), Colorado'),
+                  LICENSE('Licensed Addiction Counselor (LAC), Colorado')],
+  knowsAbout: ORG.knowsAbout,
 };
-const ld = (extra) => JSON.stringify({ '@context': 'https://schema.org', '@graph': [ORG, PERSON].concat(extra || []) });
+
+/* Breadcrumbs follow the site's real structure: service and focus pages sit
+   under Services, posts under Blog, everything else directly under Home. */
+const SERVICES_CHILD = /^service-/;
+const crumbsFor = (file, name) => {
+  if (file === 'index.html' || file === '404.html') return null;
+  const clean = (f) => SITE + '/' + f.replace(/\.html$/, '');
+  const trail = [['Home', SITE + '/']];
+  if (SERVICES_CHILD.test(file)) trail.push(['Services', clean('services.html')]);
+  if (/^blog-/.test(file)) trail.push(['Blog', clean('blog.html')]);
+  trail.push([name, clean(file)]);
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: trail.map(([n, u], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: u })),
+  };
+};
+const ld = (extra, file, name) => JSON.stringify({ '@context': 'https://schema.org',
+  '@graph': [ORG, PERSON].concat(extra || [], crumbsFor(file, name) || []) });
 
 
 
 
 const logo = (variant) => `<a class="logo" href="index.html">${mark(variant)}</a>`;
+
+// Service pages and posts sit under a menu item without being it, so the
+// menu marks their parent as the current section.
+const section = (file) =>
+  file.startsWith('service-') || file === 'online-therapy-colorado.html' ? 'services.html'
+  : file.startsWith('blog-') ? 'blog.html'
+  : file;
 
 const header = (current) => `<header class="site-header">
   <div class="wrap site-header__inner">
@@ -106,7 +154,7 @@ const header = (current) => `<header class="site-header">
     <nav class="nav" aria-label="Main">
       <ul>
         ${NAV.map(([href, label]) =>
-          `<li><a href="${href}"${href === current ? ' aria-current="page"' : ''}>${label}</a></li>`
+          `<li><a href="${href}"${href === current ? ' aria-current="page"' : href === section(current) ? ' aria-current="true"' : ''}>${label}</a></li>`
         ).join('\n        ')}
       </ul>
     </nav>
@@ -129,7 +177,7 @@ const footer = `<div class="photostrip photostrip--valley" role="img" aria-label
     </nav>
     <p class="site-footer__meta">&copy; ${new Date().getFullYear()} Cool Bird Counseling LLC &middot; In-person counseling in Colorado Springs or telehealth throughout Colorado &middot; Website by <a href="https://therapistweb.design/" rel="noopener">Therapist Web Design</a></p>
     <p class="site-footer__crisis">
-      In crisis? Call or text <a href="tel:988">988</a>, the Suicide &amp; Crisis Lifeline, answered
+      In crisis? Call or text <a href="tel:988">988</a> for the Suicide &amp; Crisis Lifeline, answered
       24/7 in Colorado. If you are in immediate danger, call <a href="tel:911">911</a>.
       This website is not a crisis service and messages are not monitored around the clock.
     </p>
@@ -140,7 +188,7 @@ const bannerHtml = (cls, alt) => cls
   ? `<div class="banner banner--${cls}" role="img" aria-label="${alt || ''}"></div>\n`
   : '';
 
-const page = ({ file, title, description, body, schema, banner, bannerAlt }) => `<!DOCTYPE html>
+const page = ({ file, title, description, body, schema, banner, bannerAlt, noindex, crumb }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -157,28 +205,28 @@ const page = ({ file, title, description, body, schema, banner, bannerAlt }) => 
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="Cool Bird Counseling — addiction and mental health counseling in Colorado Springs, telehealth throughout Colorado">
+<meta property="og:image:alt" content="Cool Bird Counseling: addiction and mental health counseling in Colorado Springs, telehealth throughout Colorado">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${title}">
 <meta name="twitter:description" content="${description}">
 <meta name="twitter:image" content="${SITE}/assets/og-card.jpg">
-<meta name="twitter:image:alt" content="Cool Bird Counseling — in-person counseling in Colorado Springs, telehealth counseling throughout Colorado">
-<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<meta name="twitter:image:alt" content="Cool Bird Counseling: in-person counseling in Colorado Springs, telehealth counseling throughout Colorado">
+<meta name="robots" content="${noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'}">
 <meta name="geo.region" content="US-CO">
 <meta name="geo.placename" content="Colorado Springs, Colorado">
 <meta name="author" content="Kelly R. Faus, MA, LPC, LAC">
 <meta name="theme-color" content="#2f4038">
 <meta name="google-site-verification" content="e0PbEK3eZvhM5MflUVbOVHoLOXsXFi4VtLkGXnzVK2E">
-<link rel="canonical" href="${SITE}/${file === 'index.html' ? '' : file.replace(/\.html$/, '')}">
+${noindex ? '' : `<link rel="canonical" href="${SITE}/${file === 'index.html' ? '' : file.replace(/\.html$/, '')}">`}
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<script type="application/ld+json">${ld(schema)}</script>
+<script type="application/ld+json">${ld(schema, file, crumb || title.split('|')[0].trim())}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css">${analytics}
+<link rel="stylesheet" href="assets/styles.css?v=${CSS_V}">${analytics}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -218,7 +266,7 @@ ${footer}
           f.querySelector('.hp').style.display = 'none';
           btn.style.display = 'none';
           status.className = 'form__status is-ok';
-          status.textContent = 'Thank you — your message is on its way. I reply within one business day.';
+          status.textContent = 'Thank you. Your message is on its way. I reply within one business day.';
         } else {
           throw new Error((d && d.error) || 'send failed');
         }
@@ -263,10 +311,36 @@ const contactForm = (heading, blurb) => `
         <p class="form__status" role="status" aria-live="polite"></p>
         <p class="form__note">
           Your privacy and safety are my top concerns. Your information will never be shared or sold.
-          Please don't include sensitive clinical details in this form &mdash; we'll cover those securely
+          Please don't include sensitive clinical details in this form; we'll cover those securely
           once we connect.
         </p>
       </form>
+    </div>
+  </section>`;
+
+const FOCUS = [
+  ['service-addiction-counseling.html', 'Addiction &amp; substance use', 'Harm reduction or abstinence, with a Licensed Addiction Counselor.'],
+  ['service-alcohol-counseling.html', 'Alcohol', 'For drinking that has crept up, whether you want to cut back or quit.'],
+  ['service-grief-counseling.html', 'Grief', 'After a death, including loss to overdose or suicide.'],
+  ['service-pet-loss-grief.html', 'Pet loss', 'For the dog, cat, or horse who was part of every day.'],
+  ['service-anxiety-counseling.html', 'Anxiety', 'Worry, panic, and a nervous system stuck in alarm.'],
+  ['service-depression-counseling.html', 'Depression', 'Low mood, flatness, and burnout.'],
+  ['service-trauma-counseling.html', 'Trauma', 'At your pace, including trauma tied to substance use.'],
+  ['service-anger-counseling.html', 'Anger', 'A short fuse and what sits underneath it.'],
+  ['service-codependency-family-counseling.html', 'Codependency &amp; families', 'Support for people who love someone who drinks or uses.'],
+  ['service-teen-counseling.html', 'Older teens', 'Ages 15 and up, when they want to talk to someone.'],
+];
+const focusGrid = (heading, blurb) => `
+  <section class="section section--tint">
+    <div class="wrap">
+      <div class="center">
+        <p class="eyebrow">What people come in for</p>
+        <h2>${heading}</h2>
+        <p class="narrow">${blurb}</p>
+      </div>
+      <div class="focus-grid">
+        ${FOCUS.map(([h, n, t]) => `<a class="focus-card" href="${h}"><strong>${n}</strong><span>${t}</span></a>`).join('\n        ')}
+      </div>
     </div>
   </section>`;
 
@@ -278,7 +352,7 @@ const pages = [];
 pages.push({
   file: 'index.html',
   title: 'Addiction & Mental Health Counseling in Colorado | Cool Bird',
-  description: 'Confidential addiction counseling, grief support, and mental health therapy for adults and teens in Colorado Springs or telehealth across Colorado with Kelly Faus, MA, LPC, LAC.',
+  description: 'Confidential addiction counseling, grief support, and mental health therapy for adults in Colorado Springs or telehealth across Colorado with Kelly Faus, MA, LPC, LAC.',
   body: `
   <section class="hero">
     <div class="wrap hero__inner">
@@ -312,9 +386,10 @@ pages.push({
         <h2>Kelly Faus</h2>
         <p style="font-style:italic;margin-bottom:1.5rem">MA &middot; Licensed Professional Counselor &middot; Licensed Addiction Counselor</p>
         <p>
-          I&rsquo;m an addiction and mental health counselor working with adolescents and adults
-          across Colorado. Much of my work is with people navigating substance use, grief, depression,
-          anxiety, trauma, anger, and codependency &mdash; often several of those at once, because
+          I&rsquo;m an addiction and mental health counselor working mostly with adults
+          across Colorado. Much of my work is with people dealing with
+          <a href="service-addiction-counseling.html">substance use</a>, <a href="service-grief-counseling.html">grief</a>, depression,
+          anxiety, trauma, anger, and codependency, often several of those at once, because
           that&rsquo;s how life tends to arrive.
         </p>
         <p>
@@ -359,6 +434,7 @@ pages.push({
       <p style="margin-top:2.5rem"><a href="services.html">See full service details, rates, and insurance &rarr;</a></p>
     </div>
   </section>
+${focusGrid('Help with what you&rsquo;re facing', 'Every one of these is individual counseling at the same rate, <a href="counseling-colorado-springs.html">in person in Colorado Springs</a> or <a href="online-therapy-colorado.html">online anywhere in Colorado</a>.')}
 
 
   <section class="section section--photo">
@@ -385,9 +461,9 @@ pages.push({
         <details class="qa"><summary>Do I have to want to quit to work with you?</summary>
           <p>No. Abstinence is one good goal among several. If harm reduction is where you are, that is where we start. I am not going to hand you a verdict on your use before we have even talked about it.</p></details>
         <details class="qa"><summary>Are sessions in person or online?</summary>
-          <p>Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare &mdash; virtual sessions have no commute and no waiting room, anywhere in Colorado from Denver to the Western Slope.</p></details>
+          <p>Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare. Virtual sessions have no commute and no waiting room, anywhere in Colorado from Denver to the Western Slope. <a href="online-therapy-colorado.html">How online sessions work</a>.</p></details>
         <details class="qa"><summary>What happens in a first session?</summary>
-          <p>Mostly history and orientation &mdash; what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything.</p></details>
+          <p>Mostly history and orientation: what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything.</p></details>
         <details class="qa"><summary>How much does it cost?</summary>
           <p>Individual psychotherapy is $100 for a 45&ndash;60 minute session. A substance use and mental health assessment is $150 for a 60&ndash;90 minute session. Clinical supervision is quoted on request.</p></details>
       </div>
@@ -395,20 +471,20 @@ pages.push({
     </div>
   </section>
 
-${contactForm('Start your journey today', 'Tell me a little about what you&rsquo;re looking for and I&rsquo;ll reply within one business day.')}
+${contactForm('Start with a conversation', 'Tell me a little about what you&rsquo;re looking for and I&rsquo;ll reply within one business day.')}
 `,
 });
 
 /* ============================== ABOUT =================================== */
 pages.push({
-  file: 'about.html',
+  file: 'about.html', crumb: 'About',
   title: 'About Kelly Faus, MA, LPC, LAC | Cool Bird Counseling',
   description: 'Kelly Faus is a Licensed Professional Counselor and Licensed Addiction Counselor in Colorado, trained at Adams State and the University of Northern Colorado.',
   body: `
   <section class="page-head wrap">
     <p class="eyebrow">About</p>
     <h1>A quiet retreat to help overcome adversity and find meaning.</h1>
-    <p class="lede">Counseling that starts where you actually are &mdash; not where a treatment manual says you should be.</p>
+    <p class="lede">Counseling that starts where you actually are, not where a treatment manual says you should be.</p>
   </section>
 
   <div class="photostrip photostrip--basin" role="img" aria-label="A broad Colorado valley opening between ranges"></div>
@@ -424,7 +500,7 @@ pages.push({
       <h2>Kelly Faus, MA, LPC, LAC</h2>
       <p class="lede">
         I&rsquo;m an addiction and mental health counselor licensed in Colorado as both a
-        Licensed Professional Counselor (LPC) and a Licensed Addiction Counselor (LAC). I work with adolescents and adults on substance use, grief, depression,
+        Licensed Professional Counselor (LPC) and a Licensed Addiction Counselor (LAC). I work mostly with adults, and with some older teens, on substance use, grief, depression,
         anxiety, trauma, anger, and codependency.
       </p>
       <p>
@@ -448,9 +524,9 @@ pages.push({
 
       <h3 style="margin-top:2.5rem">Who I work with</h3>
       <ul class="ticks">
-        <li>Adults and adolescents navigating alcohol or drug use</li>
+        <li>Adults, and older teens (15 and up), dealing with <a href="service-addiction-counseling.html">alcohol or drug use</a></li>
         <li>People in early recovery, and people who aren&rsquo;t sure recovery is the word yet</li>
-        <li>Grief and bereavement, including loss to overdose or suicide</li>
+        <li><a href="service-grief-counseling.html">Grief and bereavement</a>, including loss to overdose or suicide, and the <a href="service-pet-loss-grief.html">loss of a pet</a></li>
         <li>Depression, anxiety, trauma, anger, and codependency</li>
         <li>Graduate interns and pre-licensed clinicians seeking supervision</li>
       </ul>
@@ -476,7 +552,7 @@ pages.push({
   <section class="section" id="contact-form">
     <div class="wrap center">
       <h2>Ready when you are</h2>
-      <p class="narrow">Reach out for a confidential consultation &mdash; no cost, no pressure, no obligation to book.</p>
+      <p class="narrow">Reach out for a confidential consultation. There&rsquo;s no cost and no obligation to book.</p>
       <form class="form" id="contactForm" style="margin-top:2.5rem" method="post" action="/api/contact" novalidate>
         <div class="form__row">
           <label class="sr-only" for="cf-name">Name</label>
@@ -495,7 +571,7 @@ pages.push({
         <p class="form__status" role="status" aria-live="polite"></p>
         <p class="form__note">
           Your privacy and safety are my top concerns. Your information will never be shared or sold.
-          Please don't include sensitive clinical details in this form &mdash; we'll cover those securely
+          Please don't include sensitive clinical details in this form; we'll cover those securely
           once we connect.
         </p>
       </form>
@@ -508,7 +584,7 @@ pages.push({
 
 /* ============================= SERVICES ================================= */
 pages.push({
-  file: 'services.html',
+  file: 'services.html', crumb: 'Services',
   title: 'Services & Rates | Cool Bird Counseling, Colorado',
   description: 'Individual psychotherapy, substance use and mental health assessment, and clinical supervision. In-person in Colorado Springs or telehealth across Colorado. Insurance and private pay options.',
   body: `
@@ -542,7 +618,7 @@ pages.push({
           <p class="desc">
             A thorough evaluation of substance use and mental health, resulting in written findings
             and clear level-of-care recommendations. Commonly requested by courts, employers,
-            probation, treatment programs, and licensing boards &mdash; and just as often by people
+            probation, treatment programs, and licensing boards, and just as often by people
             who simply want a straight answer about where they stand.
           </p>
           <a class="btn btn--outline" href="service-assessment.html">Learn more</a>
@@ -556,7 +632,7 @@ pages.push({
           <p class="desc">
             Supervision for graduate interns, pre-licensed professionals, and peer recovery coaches.
             If you&rsquo;re pursuing addiction counselor certification in Colorado, ask about
-            CAC Core Curriculum credit &mdash; I can often cover required hours as part of supervision.
+            CAC Core Curriculum credit. I can often cover required hours as part of supervision.
           </p>
           <a class="btn btn--outline" href="service-clinical-supervision.html">Learn more</a>
         </article>
@@ -564,6 +640,7 @@ pages.push({
       </div>
     </div>
   </section>
+${focusGrid('Areas I work in', 'Individual sessions are $100, <a href="counseling-colorado-springs.html">in person in Colorado Springs</a> or <a href="online-therapy-colorado.html">online anywhere in Colorado</a>.')}
 
   <section class="section section--tint">
     <div class="wrap narrow stack">
@@ -574,7 +651,7 @@ pages.push({
         about your care is reported to a third party.
       </p>
       <p>
-        <strong>Commercial insurance.</strong> Network participation changes from time to time &mdash;
+        <strong>Commercial insurance.</strong> Network participation changes from time to time, so
         reach out and I&rsquo;ll tell you exactly where things stand and what your cost would be before
         we book anything.
       </p>
@@ -593,7 +670,7 @@ pages.push({
         <li><strong>Reach out.</strong> Use the contact form, email, or call. I reply within one business day.</li>
         <li><strong>Free consultation.</strong> A short call to hear what&rsquo;s going on and decide together whether I&rsquo;m the right fit. If I&rsquo;m not, I&rsquo;ll point you somewhere better.</li>
         <li><strong>Paperwork.</strong> Intake forms and consents arrive by secure link before session one.</li>
-        <li><strong>First session.</strong> Mostly history and orientation &mdash; what brought you here, what you want to be different, and how we&rsquo;ll know it&rsquo;s working.</li>
+        <li><strong>First session.</strong> Mostly history and orientation: what brought you here, what you want to be different, and how we&rsquo;ll know it&rsquo;s working.</li>
         <li><strong>Ongoing.</strong> Weekly to start for most people, adjusted as you go.</li>
       </ul>
       <p style="margin-top:2rem">
@@ -656,8 +733,8 @@ pages.push({
       <p class="callout" style="margin-top:2.5rem">
         <strong>Good Faith Estimate.</strong> Under the No Surprises Act, clients who are uninsured or
         not using insurance have the right to a written estimate of expected costs before care begins.
-        A Good Faith Estimate is provided to qualifying clients, and to anyone else on request &mdash;
-        just ask.
+        A Good Faith Estimate is provided to qualifying clients, and to anyone else on request.
+        Just ask.
       </p>
       <p class="callout" style="margin-top:1.25rem">
         <strong>Intake paperwork.</strong> Your intake forms, informed consent, telehealth consent, and
@@ -666,7 +743,7 @@ pages.push({
     </div>
   </section>
 
-${contactForm('Questions about the paperwork?', 'Ask before you sign &mdash; that&rsquo;s what it&rsquo;s there for.')}
+${contactForm('Questions about the paperwork?', 'Ask before you sign. That&rsquo;s what it&rsquo;s there for.')}
 `,
 });
 
@@ -674,26 +751,26 @@ ${contactForm('Questions about the paperwork?', 'Ask before you sign &mdash; tha
 pages.push({
   file: 'resources.html',
   title: 'Colorado Crisis & Recovery Resources | Cool Bird',
-  description: 'Crisis lines, recovery support meetings, insurance help, and family resources for Coloradans navigating addiction, grief, and mental health.',
+  description: 'Crisis lines, recovery meetings, a license lookup, and grief and family support for Coloradans dealing with addiction, loss, and mental health.',
   body: `
   <section class="page-head wrap">
     <p class="eyebrow">Resources</p>
     <h1>Help that doesn&rsquo;t wait for an appointment.</h1>
-    <p class="lede">A short, vetted list &mdash; crisis support, recovery meetings, and the practical things people ask me about most.</p>
+    <p class="lede">A short, vetted list: crisis support, recovery meetings, and the practical things people ask me about most.</p>
   </section>
 
   <section class="section" style="padding-top:0">
     <div class="wrap narrow">
       <div class="callout" style="margin-bottom:3rem">
         <strong>If you are in danger right now, call 911.</strong> For urgent emotional support any hour
-        of the day, call or text <a href="tel:988">988</a> &mdash; the Suicide &amp; Crisis Lifeline,
+        of the day, call or text <a href="tel:988">988</a> for the Suicide &amp; Crisis Lifeline,
         answered in Colorado, in English and Spanish.
       </div>
 
       <h2>Crisis support</h2>
       <ul class="resource-list">
         <li>
-          <strong>988 Suicide &amp; Crisis Lifeline &mdash; call or text 988</strong>
+          <strong>988 Suicide &amp; Crisis Lifeline: call or text 988</strong>
           <span>24/7 support for suicidal thoughts, substance use crises, and emotional distress. Chat at <a href="https://988lifeline.org/chat/">988lifeline.org/chat</a>.</span>
         </li>
         <li>
@@ -701,11 +778,11 @@ pages.push({
           <span>In-person crisis care across the state, no appointment needed. Locations at <a href="https://www.988colorado.com/walk-in-centers">988colorado.com/walk-in-centers</a>.</span>
         </li>
         <li>
-          <strong>SAMHSA National Helpline &mdash; 1-800-662-4357</strong>
+          <strong>SAMHSA National Helpline: 1-800-662-4357</strong>
           <span>Free, confidential, 24/7 treatment referral and information for substance use and mental health.</span>
         </li>
         <li>
-          <strong>Colorado Crisis Text Line &mdash; text TALK to 38255</strong>
+          <strong>Colorado Crisis Text Line: text TALK to 38255</strong>
           <span>Text-based support with a trained crisis counselor.</span>
         </li>
       </ul>
@@ -713,11 +790,11 @@ pages.push({
       <h2 style="margin-top:3.5rem">Recovery &amp; peer support</h2>
       <ul class="resource-list">
         <li>
-          <strong>Alcoholics Anonymous &mdash; Colorado</strong>
+          <strong>Alcoholics Anonymous (Colorado)</strong>
           <span>Meeting finder and local intergroups at <a href="https://www.aa.org/find-aa">aa.org/find-aa</a>.</span>
         </li>
         <li>
-          <strong>Narcotics Anonymous &mdash; Colorado Region</strong>
+          <strong>Narcotics Anonymous (Colorado Region)</strong>
           <span>Meeting schedules statewide at <a href="https://www.na.org/meetingsearch/">na.org</a>.</span>
         </li>
         <li>
@@ -752,7 +829,7 @@ pages.push({
 
       <p class="form__note" style="margin-top:3rem">
         These organizations are independent of Cool Bird Counseling. Listing them isn&rsquo;t an
-        endorsement of any particular course of treatment &mdash; it&rsquo;s a starting point.
+        endorsement of any particular course of treatment. It&rsquo;s a starting point.
       </p>
     </div>
   </section>
@@ -805,17 +882,17 @@ pages.push({
         <div class="framed stack">
           <h3>Before you write</h3>
           <ul class="ticks">
-            <li>A sentence or two about what&rsquo;s going on is plenty &mdash; no need to explain everything up front.</li>
+            <li>A sentence or two about what&rsquo;s going on is plenty. No need to explain everything up front.</li>
             <li>Let me know whether you&rsquo;re planning to use insurance or private pay.</li>
             <li>Mention a few windows that work for you and I&rsquo;ll send times that match.</li>
-            <li>Please leave detailed clinical or legal information out of email &mdash; we&rsquo;ll move to a secure channel once we connect.</li>
+            <li>Please leave detailed clinical or legal information out of email; we&rsquo;ll move to a secure channel once we connect.</li>
           </ul>
         </div>
       </div>
     </div>
   </section>
 
-${contactForm('Start your journey today', 'Your privacy and safety are my top concerns. Your information will never be shared or sold.')}
+${contactForm('Start with a conversation', 'Your privacy and safety are my top concerns. Your information will never be shared or sold.')}
 
   <section class="section section--tint">
     <div class="wrap narrow">
@@ -834,7 +911,7 @@ ${contactForm('Start your journey today', 'Your privacy and safety are my top co
 pages.push({
   file: 'safety-plan.html',
   title: 'Safety Plan Generator | Cool Bird Counseling',
-  description: 'Learn what a safety plan is and build your own printable crisis safety plan — warning signs, coping strategies, social supports, and crisis contacts.',
+  description: 'Learn what a safety plan is and build your own printable crisis safety plan: warning signs, coping strategies, social supports, and crisis contacts.',
   body: `
   <section class="page-head wrap">
     <p class="eyebrow">Safety Plan</p>
@@ -848,8 +925,8 @@ pages.push({
       <p>
         A safety plan is a list of warning signs, coping strategies, trusted people, and other
         resources that can be helpful to you when you are in a state of crisis. Experiencing a state
-        of crisis &mdash; suicidal ideation, homicidal ideation, desire to self-harm, or other
-        stressful situations &mdash; can distort your ability to think clearly. Creating a safety plan
+        of crisis (suicidal ideation, homicidal ideation, desire to self-harm, or other
+        stressful situations) can distort your ability to think clearly. Creating a safety plan
         during a time when you are calm and collected gives you a quick reference for times when you
         are feeling distressed. Feel free to create a safety plan yourself, or find a mental health
         professional for help.
@@ -887,7 +964,7 @@ pages.push({
       <h3 style="margin-top:2.5rem">Social support</h3>
       <p>
         Trusted people whom you can call for support are important to list on a safety plan. Asking
-        for help can feel uncomfortable for some, but it is a helpful way to navigate a challenging
+        for help can feel uncomfortable for some, but it is a helpful way to get through a challenging
         time. Trusted social supports could be friends, family members, members of a religious
         community, coaches, or other close relationships.
       </p>
@@ -902,13 +979,13 @@ pages.push({
         It is also helpful to brainstorm ways you can keep yourself safe until the crisis passes. Do
         you have any weapons at home that could be stored elsewhere temporarily? What about
         medications or chemicals? Planning for how to keep your environment safe during a crisis is
-        crucial.
+        essential.
       </p>
       <p><strong>Remember, our emotional states are temporary, and they will pass.</strong></p>
 
       <h3 style="margin-top:2.5rem">Crisis services</h3>
       <p>
-        There are many professional resources available to help navigate a crisis. Make sure you have
+        There are many professional resources available to help you through a crisis. Make sure you have
         information for contacting your mental health professional on your safety plan. In Colorado,
         you can call or text <a href="tel:988">988</a> to reach the Colorado Mental Health Line, and
         there are several in-person, walk-in crisis centers across the state, as well as your local
@@ -924,7 +1001,7 @@ pages.push({
         <p class="eyebrow">Safety Plan Generator</p>
         <h2 style="margin-bottom:.4em">Build your plan</h2>
         <p style="font-size:.9375rem">
-          Fill in whatever fits. When you&rsquo;re done, print it &mdash; choose &ldquo;Save as
+          Fill in whatever fits. When you&rsquo;re done, print it. Choose &ldquo;Save as
           PDF&rdquo; in the print dialog to keep a copy, or print it on paper and put it somewhere you
           will actually see it.
         </p>
@@ -935,19 +1012,19 @@ pages.push({
         </p>
 
         <form id="sp" class="sp">
-          <label>Warning signs &mdash; thoughts, feelings, or behaviors that tell me a crisis may be coming
+          <label>Warning signs: thoughts, feelings, or behaviors that tell me a crisis may be coming
             <textarea name="warning" rows="4" placeholder="e.g. pulling away from friends, not sleeping, thinking I'm a burden"></textarea></label>
 
           <label>Coping strategies I can use on my own
             <textarea name="coping" rows="4" placeholder="e.g. walk the dog, call my sister, shower, 5-4-3-2-1 grounding"></textarea></label>
 
-          <label>People I can reach out to &mdash; names and phone numbers
-            <textarea name="support" rows="4" placeholder="e.g. Sam — (303) 555-0143"></textarea></label>
+          <label>People I can reach out to: names and phone numbers
+            <textarea name="support" rows="4" placeholder="e.g. Sam, (303) 555-0143"></textarea></label>
 
           <label>Reasons for living, and things I&rsquo;m looking forward to
             <textarea name="future" rows="3" placeholder="e.g. my daughter's graduation in May"></textarea></label>
 
-          <label>Making my environment safer &mdash; what I&rsquo;ll move, store, or ask someone to hold
+          <label>Making my environment safer: what I&rsquo;ll move, store, or ask someone to hold
             <textarea name="environment" rows="3" placeholder="e.g. ask Dad to hold the firearm; give medications to my roommate"></textarea></label>
 
           <label>My mental health professional
@@ -1037,7 +1114,7 @@ pages.push({
     }
 
     // Editing a field after building invalidates what is on screen, so rebuild
-    // quietly — this also re-gates the print button if everything is cleared.
+    // quietly; this also re-gates the print button if everything is cleared.
     document.addEventListener('DOMContentLoaded', function () {
       var f = document.getElementById('sp');
       f.addEventListener('input', function () {
@@ -1058,10 +1135,45 @@ pages.push({
 `,
 });
 
+/* Service and focus page FAQs: copy lives in one array so the visible answers
+   and the FAQPage schema can never drift apart. */
+const faqSchema = (qa) => ({
+  '@type': 'FAQPage',
+  mainEntity: qa.map(([q, a]) => ({
+    '@type': 'Question', name: q.replace(/&rsquo;/g, '’'),
+    acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '').replace(/&rsquo;/g, '’')
+      .replace(/&ndash;/g, '–').replace(/&amp;/g, '&') },
+  })),
+});
+const faqBlock = (eyebrow, heading, qa) => `
+  <section class="section section--alpine">
+    <div class="wrap narrow">
+      <div class="center">
+        <p class="eyebrow">${eyebrow}</p>
+        <h2>${heading}</h2>
+      </div>
+      <div style="margin-top:2.5rem">
+        ${qa.map(([q, a]) => `<details class="qa"><summary>${q}</summary>
+          <p>${a}</p></details>`).join('\n        ')}
+      </div>
+    </div>
+  </section>`;
+
+const ASSESSMENT_FAQ = [
+  ['Who sees the written findings?',
+   'Only the people you authorize in writing. If a court, probation officer, or employer needs a copy, you sign a release for that recipient. The <a href="documents.html">Authorization to Release Information</a> form is on the documents page.'],
+  ['How quickly will I get the results?',
+   'Turnaround is discussed up front, before the assessment, so you can meet whatever deadline you&rsquo;re working against.'],
+  ['Does an assessment commit me to treatment?',
+   'No. The report gives level-of-care recommendations based on what the evaluation found. If ongoing counseling makes sense, <a href="service-addiction-counseling.html">addiction counseling</a> sessions are $100.'],
+  ['How much does an assessment cost?',
+   '$150 for one 60&ndash;90 minute telehealth session. A Good Faith Estimate is available on request.'],
+];
+
 /* ===================== INDIVIDUAL SERVICE PAGES ===================== */
 
 pages.push({
-  file: 'service-individual-psychotherapy.html',
+  file: 'service-individual-psychotherapy.html', crumb: 'Individual Psychotherapy',
   banner: 'pines', bannerAlt: 'A quiet stand of Colorado pines',
   title: 'Individual Psychotherapy in Colorado | Cool Bird',
   description: 'Individual therapy for substance use, grief, depression, anxiety, trauma, anger, and codependency. $100 per 45-60 minute session, in-person in Colorado Springs or telehealth statewide in Colorado.',
@@ -1073,13 +1185,15 @@ pages.push({
   { '@type': 'State', name: 'Colorado' }
 ],
     serviceType: 'Individual Psychotherapy',
-    url: SITE + '/service-individual-psychotherapy'
+    url: SITE + '/service-individual-psychotherapy',
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute telehealth session' }
   }],
   body: `
   <section class="page-head wrap">
     <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
     <h1>Individual Psychotherapy</h1>
-    <p class="lede">Ongoing one-to-one counseling for adults and adolescents in Colorado Springs or across Colorado via secure video.</p>
+    <p class="lede">Ongoing one-to-one counseling for adults and older teens in Colorado Springs or across Colorado via secure video.</p>
   </section>
 
   <section class="section" style="padding-top:0">
@@ -1089,13 +1203,13 @@ pages.push({
         <p class="meta">45&ndash;60 minute session</p>
         <a class="btn btn--solid" href="contact.html">Book a consultation</a>
       </div>
-      <p>Most people arrive at therapy at a specific moment &mdash; a relapse, a loss, a relationship coming apart, or the slow recognition that the way they have been coping has stopped working. Individual psychotherapy is the space to look at that clearly, with someone in the room who is not going to flinch.</p>
+      <p>Most people arrive at therapy at a specific moment: a relapse, a loss, a relationship coming apart, or the slow recognition that the way they have been coping has stopped working. Individual psychotherapy is the space to look at that clearly, with someone in the room who is not going to flinch.</p>
       <p>I work with substance use, grief, depression, anxiety, trauma, anger, and codependency. In practice these rarely show up one at a time, so I do not treat them one at a time. We work with the whole picture: what happened, what it cost, what you are doing to manage it now, and what you would like to be different.</p>
       <p>Sessions are conversational but structured enough to make progress. You should leave with something you can actually use before the next one, not just a feeling of having talked.</p>
 
       <h2 style="margin-top:2.5rem">Who this is for</h2>
       <ul class="ticks">
-        <li>Adults and adolescents navigating alcohol or drug use</li>
+        <li>Adults, and older teens (15 and up), dealing with alcohol or drug use</li>
         <li>People in early recovery, and people not sure recovery is the right word yet</li>
         <li>Grief and bereavement, including loss to overdose or suicide</li>
         <li>Depression, anxiety, trauma, anger, and codependency</li>
@@ -1110,6 +1224,13 @@ pages.push({
         <li>Direct feedback, and goals you set rather than goals I assign</li>
       </ul>
 
+      <p style="margin-top:2.5rem">If substance use or a loss is the main reason you&rsquo;re here, the
+        <a href="service-addiction-counseling.html">addiction counseling</a> and
+        <a href="service-grief-counseling.html">grief counseling</a> pages go deeper. Nervous about the
+        first appointment? Read <a href="blog-first-counseling-session.html">what happens in a first
+        session</a>, or try the <a href="blog-how-to-regulate-my-nervous-system.html">grounding
+        strategies</a> post for the hard days in between.</p>
+
       <p class="callout" style="margin-top:2.5rem">
         Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare, anywhere in Colorado.
         <a href="services.html">See all services and payment options &rarr;</a>
@@ -1122,7 +1243,7 @@ ${contactForm('Book a consultation', 'Free, confidential, and no obligation to s
 });
 
 pages.push({
-  file: 'service-assessment.html',
+  file: 'service-assessment.html', crumb: 'Substance Use & Mental Health Assessment',
   banner: 'peaks', bannerAlt: 'Snow on the Colorado Front Range',
   title: 'Substance Use Assessment in Colorado | Cool Bird',
   description: 'Court, employer, probation, and self-referred substance use and mental health assessments in Colorado. $150 for a 60-90 minute session with written findings.',
@@ -1134,8 +1255,10 @@ pages.push({
   { '@type': 'State', name: 'Colorado' }
 ],
     serviceType: 'Substance Use and Mental Health Assessment',
-    url: SITE + '/service-assessment'
-  }],
+    url: SITE + '/service-assessment',
+    offers: { '@type': 'Offer', price: '150', priceCurrency: 'USD',
+              description: '60 to 90 minute telehealth session with written findings' }
+  }, faqSchema(ASSESSMENT_FAQ)],
   body: `
   <section class="page-head wrap">
     <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
@@ -1170,19 +1293,24 @@ pages.push({
         <li>A copy released only where you authorize it in writing</li>
       </ul>
 
+      <p style="margin-top:2.5rem">If the findings point toward ongoing work, it can continue here in
+        <a href="service-addiction-counseling.html">addiction and substance use counseling</a>, over
+        the same secure video.</p>
+
       <p class="callout" style="margin-top:2.5rem">
         Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare, anywhere in Colorado.
         <a href="services.html">See all services and payment options &rarr;</a>
       </p>
     </div>
   </section>
+${faqBlock('Common questions', 'About assessments', ASSESSMENT_FAQ)}
 
 ${contactForm('Book a consultation', 'Free, confidential, and no obligation to schedule.')}
 `,
 });
 
 pages.push({
-  file: 'service-clinical-supervision.html',
+  file: 'service-clinical-supervision.html', crumb: 'Clinical Supervision',
   banner: 'trail', bannerAlt: 'A trail winding through the Colorado high country',
   title: 'Clinical Supervision & CAC Credit in Colorado | Cool Bird',
   description: 'Clinical supervision for graduate interns, pre-licensed professionals, and peer recovery coaches in Colorado. CAC Core Curriculum credit available.',
@@ -1211,7 +1339,7 @@ pages.push({
         <a class="btn btn--solid" href="contact.html">Book a consultation</a>
       </div>
       <p>Supervision should do more than sign off on hours. Good supervision gives you somewhere to bring the case that is keeping you up, the client you are quietly dreading, and the question you are embarrassed to ask.</p>
-      <p>I supervise graduate interns, pre-licensed professionals working toward LPC or LAC, and peer recovery coaches. If you are pursuing addiction counselor certification in Colorado, ask about CAC Core Curriculum credit &mdash; required coursework hours can often be covered as part of supervision.</p>
+      <p>I supervise graduate interns, pre-licensed professionals working toward LPC or LAC, and peer recovery coaches. If you are pursuing addiction counselor certification in Colorado, ask about CAC Core Curriculum credit. Required coursework hours can often be covered as part of supervision.</p>
       <p>With experience in supervisory and clinical director positions, I spent a lot of time on the development side of this field.</p>
 
       <h2 style="margin-top:2.5rem">Who this is for</h2>
@@ -1242,17 +1370,861 @@ ${contactForm('Book a consultation', 'Free, confidential, and no obligation to s
 });
 
 
+const ADDICTION_FAQ = [
+  ['What is the difference between an LAC and an LPC?',
+   'An LPC is Colorado&rsquo;s license for professional counselors who treat mental health concerns. An LAC is the state&rsquo;s license specifically for addiction counseling. I hold both. Any Colorado license can be checked through the <a href="https://apps.colorado.gov/dora/licensing/Lookup/LicenseLookup.aspx">DORA License Lookup</a>.'],
+  ['Will anyone else find out I&rsquo;m in counseling?',
+   'Information is released only where you authorize it in writing, and the <a href="documents.html">Notice of Privacy Practices</a> spells out the exceptions the law requires. Some people choose private pay so that no diagnosis or treatment information goes on record with an insurance company.'],
+  ['Do you work with teenagers who are using?',
+   'Sometimes. Most of my clients are adults. I see older teens, about 15 and up, when they want to come in themselves. Teen clients are seen with the consents Colorado law requires.'],
+  ['What if I relapse while we&rsquo;re working together?',
+   'Then that&rsquo;s what we talk about next. A relapse tells us something about what the plan was missing, and it&rsquo;s one of the moments people most often reach out in the first place.'],
+];
+
+pages.push({
+  file: 'service-addiction-counseling.html', crumb: 'Addiction Counseling',
+  banner: 'ridge', bannerAlt: 'A snow-dusted ridge above pine forest in the Colorado Rockies',
+  title: 'Addiction Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Addiction and substance use counseling with Kelly Faus, LPC, LAC. In person in Colorado Springs or online anywhere in Colorado. Harm reduction or abstinence.',
+  schema: [{
+    '@type': 'Service', name: 'Addiction and Substance Use Counseling',
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: { '@type': 'State', name: 'Colorado' },
+    serviceType: 'Addiction counseling',
+    url: SITE + '/service-addiction-counseling',
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute telehealth session' }
+  }, faqSchema(ADDICTION_FAQ)],
+  body: `
+  <section class="page-head wrap">
+    <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
+    <h1>Addiction &amp; Substance Use Counseling</h1>
+    <p class="lede">Counseling for alcohol and drug use with a Licensed Addiction Counselor. In person in Colorado Springs, or by secure video anywhere in Colorado.</p>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap narrow">
+      <p class="center" style="margin-bottom:3rem"><a class="btn btn--solid" href="contact.html">Book a consultation</a></p>
+      <p>You don&rsquo;t have to call it addiction to talk to me about it. A lot of people start with a smaller question, like whether the drinking has crept up, or why the plan to cut back keeps falling apart by Thursday.</p>
+      <p>I&rsquo;m licensed in Colorado as both a Licensed Addiction Counselor (LAC) and a Licensed Professional Counselor (LPC). In plain terms, one person can work on the substance use and on whatever sits underneath it: grief, depression, anxiety, trauma, anger, codependency. Those almost never arrive one at a time, and I don&rsquo;t treat them one at a time.</p>
+      <p>I&rsquo;ve worked in supervisory and clinical director positions in addiction treatment, so level-of-care questions are familiar ground. If weekly counseling isn&rsquo;t enough for where you are, I&rsquo;ll tell you plainly and point you toward what would be.</p>
+
+      <h2 style="margin-top:2.5rem">You don&rsquo;t have to want to quit first</h2>
+      <p>Abstinence is one good goal among several. If harm reduction is where you are, that&rsquo;s where we start. Some people come in certain they want to stop entirely. Others want to use less, or use more safely, or understand why they use the way they do before deciding anything at all.</p>
+      <p>I&rsquo;m not going to hand you a verdict on your use before we&rsquo;ve even talked about it. <a href="blog-harm-reduction-or-abstinence.html">More on harm reduction and abstinence &rarr;</a></p>
+
+      <h2 style="margin-top:2.5rem">Who I see for this</h2>
+      <ul class="ticks">
+        <li>Adults, and older teens (15 and up), concerned about their alcohol or drug use</li>
+        <li>People in early recovery, or starting again after a relapse</li>
+        <li>People who aren&rsquo;t sure recovery is the right word yet</li>
+        <li>Anyone whose use is tangled up with grief, a loss to overdose, depression, or anxiety</li>
+        <li>People who have been asked for a formal evaluation, which starts with an <a href="service-assessment.html">assessment</a></li>
+      </ul>
+
+      <h2 style="margin-top:2.5rem">What the sessions are like</h2>
+      <p>Sessions run 45 to 60 minutes, <a href="counseling-colorado-springs.html">in person in Colorado Springs</a> or <a href="online-therapy-colorado.html">over Zoom for Healthcare</a>. Most people start weekly and taper as things steady out. The early ones cover what you use, how much, when, and what it does for you. That last part matters, because substances usually work at first, and pretending otherwise makes the conversation useless.</p>
+      <p>From there you set the goals. You should leave each session with something concrete to try before the next one.</p>
+
+      <h2 style="margin-top:2.5rem">What we might work on</h2>
+      <ul class="ticks">
+        <li>Cutting back or stopping, and a plan for the hours when that is hardest</li>
+        <li>Cravings and urges, and what to do in the ten minutes after one hits</li>
+        <li>The situations, people, and moods that tend to come right before using</li>
+        <li>What a slip means and what it doesn&rsquo;t, so one bad night doesn&rsquo;t turn into a bad month</li>
+        <li>Sleep, stress, and the anxiety or low mood that the substance had been covering</li>
+        <li>Repairing trust at home or at work, at a pace the other people can believe</li>
+      </ul>
+
+      <h2 style="margin-top:2.5rem">If you&rsquo;re here about someone else</h2>
+      <p>Loving someone who drinks or uses is its own kind of exhausting. You can come in for yourself, whether or not they ever do. We can work on what you say and stop saying, where your limits are, and how to look after yourself while they figure out their part.</p>
+
+      <p class="callout" style="margin-top:2.5rem">
+        <strong>Need a formal evaluation?</strong> If a court, probation officer, employer, or licensing
+        board asked for one, start with a <a href="service-assessment.html">substance use and mental
+        health assessment</a>: one 60&ndash;90 minute session with written findings. Counseling can follow if it fits.
+      </p>
+
+      <p style="margin-top:2.5rem">Some people pair counseling with AA, NA, SMART Recovery, or Al-Anon. Some don&rsquo;t. The <a href="resources.html">resources page</a> has meeting finders for each, plus 988 and the SAMHSA helpline for the nights that can&rsquo;t wait for a session.</p>
+    </div>
+  </section>
+${faqBlock('Common questions', 'About addiction counseling', ADDICTION_FAQ)}
+
+${contactForm('Talk it through first', 'The consultation is free, confidential, and doesn&rsquo;t commit you to anything.')}
+`,
+});
+
+const GRIEF_FAQ = [
+  ['Is it too soon, or too late, to start grief counseling?',
+   'Neither. People start in the first weeks after a death, and people start years later when a loss finally catches up with them. If it&rsquo;s on your mind enough that you&rsquo;re reading this, it&rsquo;s a reasonable time to call.'],
+  ['How long does grief counseling last?',
+   'Most people start weekly and taper as things steady out. Some come for a few months around the loss itself; others stay longer. You set the goals, and we check together whether it&rsquo;s still helping.'],
+  ['Do I have to talk about how they died?',
+   'No. You decide what we cover and when. It&rsquo;s fine to spend the first sessions on everything around the loss before getting anywhere near the loss itself.'],
+  ['Do you offer grief counseling after the loss of a pet?',
+   'Yes. Losing a companion animal is a real loss and I treat it as one. There is a <a href="service-pet-loss-grief.html">page about pet loss counseling</a> with more detail.'],
+];
+
+pages.push({
+  file: 'service-grief-counseling.html', crumb: 'Grief Counseling',
+  banner: 'grove', bannerAlt: 'Aspens turning gold at Kebler Pass, Colorado',
+  title: 'Grief Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Grief counseling in Colorado Springs or online anywhere in Colorado, including loss to overdose or suicide and the loss of a pet. With Kelly Faus, MA, LPC, LAC.',
+  schema: [{
+    '@type': 'Service', name: 'Grief Counseling',
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: { '@type': 'State', name: 'Colorado' },
+    serviceType: 'Grief counseling',
+    url: SITE + '/service-grief-counseling',
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute telehealth session' }
+  }, faqSchema(GRIEF_FAQ)],
+  body: `
+  <section class="page-head wrap">
+    <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
+    <h1>Grief Counseling</h1>
+    <p class="lede">For adults and older teens after a death, including loss to overdose or suicide. In person in Colorado Springs, or by secure video anywhere in Colorado.</p>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap narrow">
+      <p class="center" style="margin-bottom:3rem"><a class="btn btn--solid" href="contact.html">Book a consultation</a></p>
+      <p>Grief doesn&rsquo;t keep office hours. It catches you in the cereal aisle, or at 3 a.m. with the phone in your hand.</p>
+      <p>Some people want to talk about the person they lost from the first minute. Others need a few sessions on anything else before they can get near it. Both are fine. We go at the pace you can carry, and nobody is grading how well you&rsquo;re grieving.</p>
+
+      <h2 style="margin-top:2.5rem">When the loss was an overdose or a suicide</h2>
+      <p>These deaths bring questions that ordinary grief usually doesn&rsquo;t. Whether you missed something. Whether you&rsquo;re allowed to be angry at them. What to say when a coworker asks how they died. Whether the relief you feel on some days makes you a bad person.</p>
+      <p>People often carry those alone, because the subject makes a room go quiet. I&rsquo;m also a Licensed Addiction Counselor, and much of my week is spent around substance use and recovery. Talking about their use, or the years of worry before the overdose, won&rsquo;t make me flinch.</p>
+      <p>Grief and substance use tend to show up together. For some people the drinking starts after the funeral. For others, a loss knocks loose a recovery that had been holding for years. Addiction, grief, and mental health rarely show up separately, so I don&rsquo;t treat them separately. If that&rsquo;s part of your picture, <a href="service-addiction-counseling.html">addiction counseling</a> happens in the same sessions.</p>
+
+      <h2 style="margin-top:2.5rem">When the loss was a pet</h2>
+      <p>A dog who met you at the door for fourteen years. A cat who slept on your chest through the worst winter of your life. Losing them is a real loss, and the house is quieter in a way other people don&rsquo;t always understand.</p>
+      <p>You don&rsquo;t have to justify that grief here, and you don&rsquo;t have to keep it short. <a href="service-pet-loss-grief.html">More on pet loss counseling &rarr;</a></p>
+
+      <h2 style="margin-top:2.5rem">Grief that isn&rsquo;t about a death</h2>
+      <p>A divorce, a diagnosis, a career that ended before you were ready, a parent who is still here but no longer knows your name. These are losses too, and they often come without a funeral or a week off work. They belong in this room as much as any other.</p>
+
+      <h2 style="margin-top:2.5rem">What the sessions are like</h2>
+      <p>Sessions run 45 to 60 minutes, <a href="counseling-colorado-springs.html">in person in Colorado Springs</a> or <a href="online-therapy-colorado.html">by secure video</a>. Early on I mostly listen. I&rsquo;ll ask about the person, or the animal, and about what the days look like now: sleep, work, eating, who you&rsquo;re talking to and who you&rsquo;re avoiding.</p>
+      <p>From there it depends on what you need. For some people that&rsquo;s a place to say the things they can&rsquo;t say at home. For others it&rsquo;s practical: getting through the first holidays, deciding what to do with their belongings, going back to work, handling the anniversary.</p>
+
+      <h2 style="margin-top:2.5rem">Who this is for</h2>
+      <ul class="ticks">
+        <li>Adults grieving a death, recent or long past</li>
+        <li>Older teens (15 and up) after the death of someone close to them</li>
+        <li>Anyone who lost someone to overdose or suicide</li>
+        <li>People grieving a <a href="service-pet-loss-grief.html">dog, cat, horse, or other companion animal</a></li>
+        <li>People whose grief has gotten mixed up with drinking, drug use, depression, or anxiety</li>
+      </ul>
+
+      <p class="callout" style="margin-top:2.5rem">
+        <strong>If grief has turned into thoughts of not wanting to be here,</strong> call or text
+        <a href="tel:988">988</a> any hour of the day. A <a href="safety-plan.html">safety plan</a>
+        written on a calmer day can help on the harder ones.
+      </p>
+
+      <p style="margin-top:2.5rem">For younger children, Judi&rsquo;s House offers grief support for Colorado kids and families, especially after a sudden loss. It&rsquo;s listed on the <a href="resources.html">resources page</a> with the other places I point people.</p>
+    </div>
+  </section>
+${faqBlock('Common questions', 'About grief counseling', GRIEF_FAQ)}
+
+${contactForm('When you&rsquo;re ready', 'A line or two is enough. I reply within one business day, and the consultation is free.')}
+`,
+});
+
+const rateStrip = `
+  <section class="rate">
+    <div class="wrap rate__in">
+      <p>Sessions are <a href="counseling-colorado-springs.html">in person in Colorado Springs</a> or <a href="online-therapy-colorado.html">online anywhere in Colorado</a>. The first conversation is free.</p>
+      <a class="btn btn--solid" href="contact.html">Book a consultation</a>
+    </div>
+    <p class="wrap rate__crisis">In crisis? Call or text <a href="tel:988">988</a> any hour of the day.</p>
+  </section>`;
+
+const PET_FAQ = [
+  ['Is it normal to grieve this hard for a pet?',
+   'Yes. For many people a pet is the most constant relationship in the house: every morning, every evening, every bad day. Grief tends to match the size of the bond, and that bond was daily.'],
+  ['How long does grief after losing a pet last?',
+   'There isn&rsquo;t a schedule. The sharpest part often eases over weeks to months, and it can come back around anniversaries or when you find a toy under the couch. If it&rsquo;s still running your days months later, or it never eased at all, that&rsquo;s a good reason to talk to someone.'],
+  ['I had to make the decision to euthanize. Why do I feel so guilty?',
+   'Because you were the one who had to choose, and no timing ever feels right. Too early feels like giving up, and too late feels like you let them suffer. Guilt after euthanasia is one of the most common parts of pet loss, and it&rsquo;s something we can work through directly.'],
+  ['Should I get another pet?',
+   'That&rsquo;s your call, and there is no correct timeline. Some people are ready in weeks and some never are. A new animal doesn&rsquo;t replace the one you lost, and it isn&rsquo;t disloyal either. We can talk it through if you&rsquo;re torn.'],
+  ['How do I help my kids through it?',
+   'Plain words help most. &ldquo;Died&rdquo; is clearer than &ldquo;went to sleep,&rdquo; and letting them see that you&rsquo;re sad gives them permission to be sad too. I&rsquo;m glad to talk with parents about what to say to children.'],
+];
+
+pages.push({
+  file: 'service-pet-loss-grief.html', crumb: 'Pet Loss Grief Counseling',
+  banner: 'path', bannerAlt: 'A golden retriever on a narrow trail across a grassy mountainside',
+  title: 'Pet Loss Grief Counseling in Colorado | Cool Bird',
+  description: 'Grief counseling after the loss of a dog, cat, or other pet. In person in Colorado Springs or online anywhere in Colorado, with Kelly Faus, MA, LPC, LAC.',
+  schema: [{
+    '@type': 'Service', name: 'Pet Loss Grief Counseling',
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: [{ '@type': 'City', name: 'Colorado Springs' }, { '@type': 'State', name: 'Colorado' }],
+    serviceType: 'Pet loss grief counseling',
+    url: SITE + '/service-pet-loss-grief',
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute session, in person or by telehealth' }
+  }, faqSchema(PET_FAQ)],
+  body: `
+  <section class="page-head wrap">
+    <p class="eyebrow"><a href="service-grief-counseling.html" style="color:inherit;text-decoration:none">Grief Counseling</a></p>
+    <h1>Pet Loss Grief Counseling</h1>
+    <p class="lede">For the loss of a dog, a cat, a horse, or any animal who was part of your every day. In person in Colorado Springs, or by secure video anywhere in Colorado.</p>
+  </section>
+
+  <section class="section flow" style="padding-top:0">
+    <div class="wrap narrow">
+      <p>The leash is still on the hook by the door. You still step over the spot where the bed used to be, and you still listen for nails on the floor when you come home.</p>
+      <p>Losing a pet takes the shape out of a day. The morning walk, the feeding times, the weight at the end of the bed: all of it stops at once. That is a real loss, and it deserves the same care as any other.</p>
+
+      <h2>Grief other people don&rsquo;t always see</h2>
+      <p>Most workplaces don&rsquo;t give time off for this. Friends mean well and say &ldquo;it was just a dog,&rdquo; or ask when you&rsquo;re getting another one. So a lot of people grieve a pet quietly, and start to wonder if something is wrong with them for taking it this hard.</p>
+      <p>Nothing is wrong with you. You don&rsquo;t have to justify that grief here, and you don&rsquo;t have to keep it short.</p>
+
+    </div>
+  </section>
+
+  <section class="pull">
+    <p class="wrap">You lost someone you took care of every day, who was glad to see you every time you walked in.</p>
+  </section>
+
+  <section class="section section--tint">
+    <div class="wrap">
+      <h2 class="center">The parts that tend to be hardest</h2>
+      <div class="hard">
+        <div><h3>The decision</h3><p>If you chose euthanasia, you may be replaying the timing. Too soon, too late, whether they knew you were there.</p></div>
+        <div><h3>A sudden loss</h3><p>An accident, a gate left open, an illness nobody caught. The &ldquo;if only&rdquo; can run on a loop.</p></div>
+        <div><h3>The quiet house</h3><p>For people who live alone, a pet may have been the main company in the day.</p></div>
+        <div><h3>Old grief coming back</h3><p>A pet&rsquo;s death often stirs up earlier losses, especially if that animal got you through one of them.</p></div>
+        <div><h3>The decision still ahead</h3><p>If your pet is aging or sick, the grief often starts before the goodbye. You can come in before, not only after.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section flow">
+    <div class="wrap narrow">
+      <h2>What we do in sessions</h2>
+      <p>Mostly, you get to talk about them. Who they were, how they came into your life, and what the last stretch was like. Telling the whole story to someone who isn&rsquo;t in a hurry does more than people expect.</p>
+      <p>From there we work on what&rsquo;s getting in the way: the guilt, the sleep, the empty routines, what to do with their things, how to mark the loss in a way that fits. If the loss has you drinking more, or has knocked loose something older, we work on that in the same room. I&rsquo;m also a Licensed Addiction Counselor, and <a href="service-addiction-counseling.html">that work</a> and grief work overlap more often than not.</p>
+
+      <h2>Who this is for</h2>
+      <ul class="ticks">
+        <li>Adults and older teens grieving a pet, whether it was last week or years ago</li>
+        <li>People facing an end-of-life decision for an animal who is sick or very old</li>
+        <li>Anyone whose pet was a service or emotional support animal, or simply the one steady thing through a hard time</li>
+        <li>Parents who want help talking with their kids about it</li>
+      </ul>
+
+      <p class="callout" style="margin-top:2.5rem">
+        <strong>If the loss has turned into thoughts of not wanting to be here,</strong> call or text
+        <a href="tel:988">988</a> any hour of the day. A <a href="safety-plan.html">safety plan</a>
+        written on a calmer day can help on the harder ones.
+      </p>
+
+      <p style="margin-top:2.5rem">Grieving a person too? The <a href="service-grief-counseling.html">grief counseling page</a> covers how I work with loss more broadly, including loss to overdose or suicide.</p>
+    </div>
+  </section>
+${rateStrip}
+${faqBlock('Common questions', 'About pet loss', PET_FAQ)}
+
+${contactForm('When you&rsquo;re ready', 'A line or two is enough. Tell me their name if you&rsquo;d like. I reply within one business day, and the consultation is free.')}
+`,
+});
+
+const SPRINGS_FAQ = [
+  ['Where is the office?',
+   'At 815 S 25th St, Suite E, Colorado Springs, CO 80904, on the west side of town. Sessions are by appointment only, so please reach out before coming by.'],
+  ['When do in-person sessions start?',
+   'In-person appointments begin in January. You can reach out now to hold a time, or start by video and move to the office once it opens.'],
+  ['Can I switch between in-person and online sessions?',
+   'Yes. Plenty of people come in when they can and meet by video when weather, work, or childcare gets in the way. The rate and the counselor are the same either way.'],
+  ['Do you see teens at the Colorado Springs office?',
+   'Most of my clients are adults. I see older teens, about 15 and up, when they want to come in, in person or online.'],
+];
+
+pages.push({
+  file: 'counseling-colorado-springs.html', crumb: 'Counseling in Colorado Springs',
+  banner: 'redrock', bannerAlt: 'Red sandstone formations at Garden of the Gods in Colorado Springs',
+  title: 'Counseling in Colorado Springs, In Person | Cool Bird',
+  description: 'In-person counseling in Colorado Springs for addiction, grief, anxiety, and depression with Kelly Faus, MA, LPC, LAC. West side office, by appointment.',
+  schema: [{
+    '@type': 'Service', name: 'In-Person Counseling in Colorado Springs',
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: { '@type': 'City', name: 'Colorado Springs' },
+    serviceType: 'Counseling',
+    url: SITE + '/counseling-colorado-springs',
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute in-person session' }
+  }, faqSchema(SPRINGS_FAQ)],
+  body: `
+  <section class="page-head wrap">
+    <p class="eyebrow">In person</p>
+    <h1>Counseling in Colorado Springs.</h1>
+    <p class="lede">Some conversations are easier in the same room. Starting in January, I&rsquo;m seeing clients in person on the west side of Colorado Springs.</p>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap narrow stack">
+      <p>I&rsquo;m Kelly Faus, a Licensed Professional Counselor and Licensed Addiction Counselor. Until now Cool Bird Counseling has been a video-only practice. The Colorado Springs office is for people who would rather sit down across from someone, without a screen in between.</p>
+      <p>The work is the same in the room as it is online: direct, practical, and paced by you. You set the goals, and I tell you honestly what I see.</p>
+
+      <h2 style="margin-top:2.5rem">What people come in for</h2>
+      <ul class="ticks">
+        <li><a href="service-addiction-counseling.html">Alcohol and drug use</a>, whether the goal is cutting back, quitting, or figuring out which</li>
+        <li><a href="service-grief-counseling.html">Grief</a>, including loss to overdose or suicide and the <a href="service-pet-loss-grief.html">loss of a pet</a></li>
+        <li>Depression, anxiety, trauma, anger, and codependency</li>
+        <li>A <a href="service-assessment.html">substance use and mental health assessment</a>, when a court, employer, or licensing board has asked for one</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--tint">
+    <div class="wrap narrow">
+      <h2 class="center">The office</h2>
+      <div class="framed" style="margin-top:2rem">
+        <div class="doc-row">
+          <div class="doc-row__text">
+            <strong>Address</strong>
+            <span>815 S 25th St, Suite E, Colorado Springs, CO 80904</span>
+          </div>
+          <a class="tag" href="https://www.google.com/maps/search/?api=1&amp;query=815+S+25th+St+Suite+E+Colorado+Springs+CO+80904" rel="noopener">Map</a>
+        </div>
+        <div class="doc-row">
+          <div class="doc-row__text">
+            <strong>Hours</strong>
+            <span>By appointment only. In-person sessions begin in January.</span>
+          </div>
+          <a class="tag" href="contact.html">Ask</a>
+        </div>
+        <div class="doc-row" style="border-bottom:0">
+          <div class="doc-row__text">
+            <strong>Rates and insurance</strong>
+            <span>The same as online sessions. Details are on the Services page.</span>
+          </div>
+          <a class="tag" href="services.html">Details</a>
+        </div>
+      </div>
+      <p class="center" style="margin-top:2rem">The office is on the west side, a short drive from Old Colorado City, Manitou Springs, downtown, and the Broadmoor area.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap narrow stack">
+      <h2>In person or online, your choice</h2>
+      <p>You don&rsquo;t have to pick one and stay there. Come to the office when that works, and meet by <a href="online-therapy-colorado.html">secure video</a> when the roads are bad or the week is packed. If you live up Ute Pass, out in Falcon, or down in Fountain and the drive is the obstacle, video sessions are the same price and the same counselor.</p>
+      <p class="callout">
+        Not sure what a first session looks like? <a href="blog-first-counseling-session.html">Here&rsquo;s the actual shape of it &rarr;</a>
+      </p>
+    </div>
+  </section>
+${faqBlock('Common questions', 'About the Colorado Springs office', SPRINGS_FAQ)}
+
+${contactForm('Hold a time for January', 'Tell me whether you&rsquo;d like to meet in person or online, and a few windows that suit you.')}
+`,
+});
+
+/* ========================= more focus pages ============================= */
+const WHERE = 'in person in Colorado Springs or over Zoom for Healthcare anywhere in Colorado';
+
+
+const proseOrList = content => Array.isArray(content)
+  ? `<ul class="ticks">\n        ${content.map(li => `<li>${li}</li>`).join('\n        ')}\n      </ul>`
+  : content.split('\n\n').map(p => `<p>${p}</p>`).join('\n      ');
+
+/* A section is [heading, content] for the plain reading column, or carries a
+   third item naming a wider treatment: 'band', 'steps', 'duo', 'quote'. */
+const special = ([h, content, type, lead]) => ({
+  band: () => `
+  <section class="section section--tint">
+    <div class="wrap band2">
+      <div><h2>${h}</h2>${lead ? `<p>${lead}</p>` : ''}</div>
+      <div class="framed">${proseOrList(content)}</div>
+    </div>
+  </section>`,
+  steps: () => `
+  <section class="section section--spruce">
+    <div class="wrap">
+      <h2 class="center">${h}</h2>
+      <ol class="steps">
+        ${content.map(([t, d], i) => `<li><span class="steps__n">${i + 1}</span><h3>${t}</h3><p>${d}</p></li>`).join('\n        ')}
+      </ol>
+    </div>
+  </section>`,
+  duo: () => `
+  <section class="section section--tint">
+    <div class="wrap duo">
+      ${content.map(([t, d]) => `<div class="framed"><h2>${t}</h2>${proseOrList(d)}</div>`).join('\n      ')}
+    </div>
+  </section>`,
+  quote: () => `
+  <section class="pull">
+    <p class="wrap">${content}</p>
+  </section>`,
+}[type]());
+
+const flowSections = (intro, sections) => {
+  const out = []; let buf = intro.map(p => `<p>${p}</p>`); let first = true;
+  const flush = () => {
+    if (!buf.length) return;
+    out.push(`
+  <section class="section flow"${first ? ' style="padding-top:0"' : ''}>
+    <div class="wrap narrow">
+      ${buf.join('\n      ')}
+    </div>
+  </section>`);
+    buf = []; first = false;
+  };
+  for (const sec of sections) {
+    if (sec[2]) { flush(); out.push(special(sec)); }
+    else buf.push(`<h2>${sec[0]}</h2>\n      ${proseOrList(sec[1])}`);
+  }
+  flush();
+  return out.join('\n');
+};
+
+const focusPage = ({ file, crumb, banner, bannerAlt, title, description, name, serviceType, h1, lede, intro, sections, faq, formHead, formBlurb, head }) => pages.push({
+  file, crumb, banner, bannerAlt, title, description,
+  schema: [{
+    '@type': 'Service', name,
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: [{ '@type': 'City', name: 'Colorado Springs' }, { '@type': 'State', name: 'Colorado' }],
+    serviceType,
+    url: SITE + '/' + file.replace(/\.html$/, ''),
+    offers: { '@type': 'Offer', price: '100', priceCurrency: 'USD',
+              description: '45 to 60 minute session, in person or by telehealth' }
+  }, faqSchema(faq)],
+  body: (head === 'split' ? `
+  <section class="page-head page-head--split wrap">
+    <div>
+      <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
+      <h1>${h1}</h1>
+    </div>
+    <p class="lede">${lede}</p>
+  </section>` : `
+  <section class="page-head wrap">
+    <p class="eyebrow"><a href="services.html" style="color:inherit;text-decoration:none">Services</a></p>
+    <h1>${h1}</h1>
+    <p class="lede">${lede}</p>
+  </section>`) + `
+${flowSections(intro, sections)}
+${rateStrip}
+${faqBlock('Common questions', faq.heading, faq)}
+
+${contactForm(formHead, formBlurb)}
+`,
+});
+const withHeading = (heading, qa) => Object.assign(qa, { heading });
+
+focusPage({
+  file: 'service-alcohol-counseling.html', crumb: 'Alcohol Counseling',
+  banner: 'dusk', bannerAlt: 'Dusk over a mountain lake below the Maroon Bells, Colorado',
+  title: 'Alcohol Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Counseling for drinking that has crept up. Cut back or quit with Kelly Faus, LPC, LAC. In person in Colorado Springs or online anywhere in Colorado.',
+  name: 'Alcohol Counseling', serviceType: 'Alcohol use counseling',
+  h1: 'Alcohol Counseling',
+  lede: 'For when the drinking has crept up and you&rsquo;d like to look at it honestly, with a Licensed Addiction Counselor and without a lecture.',
+  intro: [
+    'It rarely starts as a problem. It starts as two drinks to come down from the day, and at some point two turned into four, and the mornings got harder. Most people who contact me are still going to work and paying the bills. They&rsquo;ve just started doing math about their drinking that they didn&rsquo;t used to do.',
+    'You don&rsquo;t need a label to come in. &ldquo;Alcoholic&rdquo; is a word some people find useful and others never use. What matters is whether drinking is costing you more than it gives you, and what you&rsquo;d like to do about that.',
+  ],
+  sections: [
+    ['Signs it might be worth a conversation', [
+      'You set limits for the night and regularly blow past them',
+      'You think about the next drink more than you&rsquo;d like',
+      'You&rsquo;ve started hiding how much, or getting defensive when someone asks',
+      'Sleep, mood, or patience has gotten worse, and you suspect the drinking is part of it',
+      'You&rsquo;ve tried a dry month and it was harder than you expected',
+    ], 'band', 'None of these is a diagnosis. Two or three of them together is usually what gets someone to pick up the phone.'],
+    ['Cutting back or quitting: you choose',
+     'Some people want to stop completely. Others want to get back to drinking the way they did ten years ago. Both are reasonable places to start, and I work with both. We set a specific goal, try it in real life, and look at what happened without judgment. If moderation keeps not working, we talk about that plainly. <a href="blog-harm-reduction-or-abstinence.html">More on harm reduction and abstinence &rarr;</a>'],
+    ['A word about stopping suddenly',
+     'If you drink heavily every day, stopping all at once can be medically risky. Shakes, sweats, a racing heart, or seizures are reasons to involve a doctor, and I&rsquo;ll help you figure out whether you need medical support before you change anything.'],
+    ['What we work on', [
+      'What alcohol has been doing for you: sleep, stress, loneliness, social nerves',
+      'The hours and situations where it&rsquo;s hardest to say no',
+      'Other ways to end a workday that don&rsquo;t come in a glass',
+      'What to tell friends, family, or a partner, if anything',
+      'Whatever sits underneath, such as <a href="service-anxiety-counseling.html">anxiety</a>, <a href="service-depression-counseling.html">depression</a>, or <a href="service-grief-counseling.html">grief</a>',
+    ]],
+  ],
+  faq: withHeading('About alcohol counseling', [
+    ['Do I have to quit drinking to work with you?',
+     'No. Abstinence is one good goal among several. If cutting back is where you are, that&rsquo;s where we start.'],
+    ['Is this the same as rehab or AA?',
+     'No. This is one-to-one outpatient counseling, usually once a week. Some people pair it with AA, SMART Recovery, or a medical provider, and some don&rsquo;t. If you need more support than weekly sessions, I&rsquo;ll say so and help you find it.'],
+    ['Will anyone find out?',
+     'Counseling is confidential, with a few legal exceptions I&rsquo;ll walk you through at the start. If you pay privately, nothing goes on record with an insurance company.'],
+    ['I need an evaluation for court or work. Is that this?',
+     'That starts with a <a href="service-assessment.html">substance use and mental health assessment</a>: one 60&ndash;90 minute session with written findings. Check with whoever referred you about their specific requirements.'],
+  ]),
+  formHead: 'Start with a conversation',
+  formBlurb: 'The consultation is free and confidential, and it doesn&rsquo;t commit you to anything.',
+});
+
+focusPage({
+  file: 'service-anxiety-counseling.html', crumb: 'Anxiety Counseling',
+  banner: 'meadow', bannerAlt: 'A trail through a wildflower meadow near Crested Butte, Colorado',
+  title: 'Anxiety Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Counseling for anxiety, worry, and panic with Kelly Faus, MA, LPC, LAC. Practical tools you can use the same week. Colorado Springs or online in Colorado.',
+  name: 'Anxiety Counseling', serviceType: 'Anxiety counseling',
+  h1: 'Anxiety Counseling',
+  lede: 'For the worry that won&rsquo;t shut off, the tight chest before an ordinary day, and the nights your mind runs laps.',
+  intro: [
+    'Anxiety is your body&rsquo;s alarm system doing its job too well. It was built for real danger, and it can&rsquo;t always tell a bear from an inbox. So you get the racing heart, the shallow breathing, and the dread, over things you know aren&rsquo;t emergencies.',
+    'Knowing that doesn&rsquo;t make it stop. What helps is learning how your particular alarm works, what sets it off, and what brings it back down. That part is learnable.',
+  ],
+  sections: [
+    ['How it tends to show up', [
+      'Worry that jumps from one subject to the next and never finishes',
+      'Panic: pounding heart, short breath, a sudden certainty that something is very wrong',
+      'Avoiding calls, crowds, driving, or conversations you used to manage fine',
+      'Irritability, a clenched jaw, a stomach that&rsquo;s always a little off',
+      'A drink or two, or more, to take the edge off at night',
+    ], 'band', 'Anxiety rarely announces itself. More often it looks like being tired, short-tempered, or busy all the time.'],
+    ['When drinking or using is how you manage it',
+     'A lot of people treat anxiety with alcohol or cannabis, because in the short run it works. The trouble is the rebound. The next day&rsquo;s anxiety is usually worse, which calls for more of the same. I&rsquo;m a Licensed Addiction Counselor as well as a Licensed Professional Counselor, so we can work on both sides of that loop in the same sessions. More on <a href="service-alcohol-counseling.html">alcohol counseling</a> and <a href="service-addiction-counseling.html">substance use counseling</a>.'],
+    ['What we do about it', [
+      ['Start with the body', 'You can&rsquo;t think your way out of a nervous system that is already in alarm. First you learn a few ways to slow it down that work in a meeting or a grocery line.'],
+      ['Find the pattern', 'What you avoid, what you tell yourself, and what the worry is trying to protect you from. Once you can see it, it gets less convincing.'],
+      ['Practice between sessions', 'You leave each session with one thing to try before the next. The <a href="blog-how-to-regulate-my-nervous-system.html">grounding strategies post</a> is a preview.'],
+    ], 'steps'],
+  ],
+  faq: withHeading('About anxiety counseling', [
+    ['How do I know if it&rsquo;s anxiety or just stress?',
+     'Stress usually has a cause you can name and eases when the cause does. Anxiety tends to stick around after the deadline passes, or attach itself to whatever is next. If it&rsquo;s getting in the way of sleep, work, or the people you care about, it&rsquo;s worth talking to someone either way.'],
+    ['Do you prescribe medication?',
+     'No. I&rsquo;m a counselor, not a prescriber. If medication seems worth exploring, I&rsquo;ll say so, and I&rsquo;m glad to coordinate with your doctor or psychiatric provider.'],
+    ['How long until I feel better?',
+     'Many people notice some relief within the first few sessions, once they have a couple of tools that work. Changing the longer patterns takes more time. We check regularly on whether it&rsquo;s helping.'],
+  ]),
+  formHead: 'Take the first step',
+  formBlurb: 'A line or two is enough. I reply within one business day, and the consultation is free.',
+});
+
+focusPage({
+  file: 'service-depression-counseling.html', crumb: 'Depression Counseling',
+  head: 'split',
+  title: 'Depression Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Counseling for depression, low mood, and burnout with Kelly Faus, MA, LPC, LAC. In person in Colorado Springs or online anywhere in Colorado.',
+  name: 'Depression Counseling', serviceType: 'Depression counseling',
+  h1: 'Depression Counseling',
+  lede: 'For when everything takes more effort than it should, and the things that used to help have stopped helping.',
+  intro: [
+    'Depression isn&rsquo;t always sadness. For a lot of people it&rsquo;s flatness. The dishes pile up, texts go unanswered, and the things you used to enjoy feel like chores. You may be getting through the day fine from the outside and feel like you&rsquo;re wading through wet cement on the inside.',
+  ],
+  sections: [
+    ['', 'Depression lies. It says this is just who you are now, that nothing will help, and that you&rsquo;d be a burden if you asked.', 'quote'],
+    ['What it can look like', [
+      'Tired no matter how much you sleep, or not sleeping at all',
+      'Short-tempered and impatient, more than sad',
+      'Pulling back from friends, family, and things you used to care about',
+      'Trouble concentrating, deciding, or getting started',
+      'Drinking or using more to feel something, or to feel nothing',
+    ], 'band', 'It doesn&rsquo;t have to look like crying. For a lot of people, especially men, it looks like this.'],
+    ['How counseling helps',
+     'We start small and concrete. Depression shrinks a life, so the early work is often about getting a few things back on the calendar: sleep at regular hours, a walk, one person you answer. That isn&rsquo;t a cure. It gives you enough footing to do the rest.\n\nFrom there we look at what&rsquo;s feeding it. Sometimes that is a loss that was never grieved, or a job or relationship that&rsquo;s wearing you down. Sometimes it&rsquo;s years of being hard on yourself. And sometimes alcohol, which is a depressant, is doing more of the damage than it seems.'],
+    ['If substances are part of the picture',
+     'Depression and substance use feed each other, and it&rsquo;s often impossible to say which came first. You don&rsquo;t have to sort that out before you call. I&rsquo;m licensed for both, and we work on them together. See <a href="service-addiction-counseling.html">addiction and substance use counseling</a>.'],
+  ],
+  faq: withHeading('About depression counseling', [
+    ['How do I know if I&rsquo;m depressed or just in a rough patch?',
+     'If the low mood or loss of interest has lasted more than a couple of weeks and is affecting work, sleep, or relationships, it&rsquo;s worth a conversation. You don&rsquo;t need to be sure before you reach out.'],
+    ['Do I need medication?',
+     'Some people do well with counseling alone, and some do better with both. I don&rsquo;t prescribe, but I&rsquo;ll tell you honestly if I think a medication evaluation is worth your time, and I can coordinate with your prescriber.'],
+    ['What if I&rsquo;m having thoughts of suicide?',
+     'Tell me. It&rsquo;s more common than people think, and saying it out loud is usually a relief. If you&rsquo;re in danger right now, call or text <a href="tel:988">988</a>. The <a href="safety-plan.html">safety plan tool</a> on this site is something you can fill out on a steadier day.'],
+  ]),
+  formHead: 'Reach out when you can',
+  formBlurb: 'It doesn&rsquo;t have to be well written. A sentence is plenty, and I reply within one business day.',
+});
+
+focusPage({
+  file: 'service-trauma-counseling.html', crumb: 'Trauma Counseling',
+  banner: 'haze', bannerAlt: 'Evening haze over a forested valley in the San Juan Mountains, Colorado',
+  title: 'Trauma Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'Trauma counseling at your pace with Kelly Faus, MA, LPC, LAC, including trauma tied to substance use. In person in Colorado Springs or online in Colorado.',
+  name: 'Trauma Counseling', serviceType: 'Trauma counseling',
+  h1: 'Trauma Counseling',
+  lede: 'For what happened, and for what it&rsquo;s still doing to your sleep, your temper, and your sense of being safe.',
+  intro: [
+    'Trauma isn&rsquo;t defined by the event. It&rsquo;s what stays in the body afterward: the startle at a slammed door, the scanning of every room, the nightmares, the numbness. It can come from one terrible day or from years of living on guard.',
+    'Many people who come to me for substance use are also carrying something like this. Using often started as a way to get some quiet. That makes sense, and it&rsquo;s part of why I treat the two together.',
+  ],
+  sections: [
+    ['You set the pace', [
+      ['Steadier ground first', 'Sleeping better, getting through a trigger, feeling more in charge of your own reactions. That comes before anything else.'],
+      ['Then the patterns', 'What sets you off, what you do to manage it, and what that costs you. Substance use belongs here if it&rsquo;s part of how you cope.'],
+      ['The story, only if it helps', 'You won&rsquo;t be asked to tell all of it in the first session, or ever. Going back over what happened comes when you&rsquo;re ready, and only if it&rsquo;s useful.'],
+    ], 'steps'],
+    ['What it can look like', [
+      'Being jumpy, watchful, or unable to relax even when things are fine',
+      'Nightmares, or memories that arrive without warning',
+      'Going numb or checking out, especially under stress',
+      'Anger that comes on fast and feels bigger than the moment',
+      'Steering around places, people, or subjects that bring it back',
+      'Drinking or using to sleep, to calm down, or to not feel',
+    ], 'band', 'You don&rsquo;t need all of these, and you don&rsquo;t need the word trauma, for this to be worth a call.'],
+    ['What we work on', [
+      'Skills to bring your body down when it goes into alarm',
+      'Understanding your triggers so they stop ambushing you',
+      'The guilt and shame that tend to attach themselves to trauma',
+      'Substance use, if it&rsquo;s been part of how you cope: <a href="service-addiction-counseling.html">in the same sessions</a>',
+      'Rebuilding trust in other people and in your own judgment',
+    ]],
+  ],
+  faq: withHeading('About trauma counseling', [
+    ['Do I have to talk about what happened?',
+     'Not until you want to, and not in more detail than is useful. Plenty of good trauma work happens without retelling everything.'],
+    ['What if I&rsquo;m not sure it counts as trauma?',
+     'You don&rsquo;t have to decide that beforehand. If something from the past is still affecting how you sleep, react, or relate to people, it&rsquo;s worth looking at, whatever it gets called.'],
+    ['Can I work on trauma while I&rsquo;m still drinking or using?',
+     'Yes. Waiting until you&rsquo;re sober to deal with the reason you use doesn&rsquo;t work for most people. We work on both, in an order that keeps you steady.'],
+  ]),
+  formHead: 'When you&rsquo;re ready',
+  formBlurb: 'You don&rsquo;t need to explain anything here. Just say you&rsquo;d like to talk, and I&rsquo;ll reply within one business day.',
+});
+
+focusPage({
+  file: 'service-anger-counseling.html', crumb: 'Anger Counseling',
+  head: 'split',
+  title: 'Anger Counseling, Colorado Springs & Online | Cool Bird',
+  description: 'One-to-one counseling for anger and a short fuse with Kelly Faus, MA, LPC, LAC. In person in Colorado Springs or online anywhere in Colorado.',
+  name: 'Anger Counseling', serviceType: 'Anger counseling',
+  h1: 'Anger Counseling',
+  lede: 'For the short fuse, the things you said and can&rsquo;t take back, and the feeling that it&rsquo;s getting harder to keep a lid on.',
+  intro: [
+    'Anger isn&rsquo;t the problem. It&rsquo;s information: something feels unfair, threatening, or out of your control. The problem is what happens in the next ten seconds, and what it costs you at home and at work.',
+    'Most people who come in for anger aren&rsquo;t angry people. They&rsquo;re tired, stretched thin, and often hurting about something else entirely. Anger is just the feeling that makes it to the surface.',
+  ],
+  sections: [
+    ['Signs it&rsquo;s worth working on', [
+      'People close to you have started choosing their words carefully around you',
+      'You go from fine to furious faster than you can track',
+      'You&rsquo;ve broken something, punched a wall, or driven in a way that scared you',
+      'It&rsquo;s worse when you&rsquo;ve been drinking',
+      'The anger is followed by shame, and then it happens again',
+    ]],
+    ['Anger feels instant. It has four steps.', [
+      ['Trigger', 'Something happens. A tone of voice, a car cutting in, a kid not listening for the fifth time.'],
+      ['Story', 'You tell yourself what it means: they don&rsquo;t respect me, nobody listens, here we go again.'],
+      ['Surge', 'Heat, tight jaw, heart rate up. Your body is ready for a fight before you&rsquo;ve decided anything.'],
+      ['Reaction', 'What you say or do in the next ten seconds, and what it costs you afterward.'],
+    ], 'steps'],
+    ['Where we step in',
+     'Once you can see the steps, you have places to interrupt them. You&rsquo;ll learn to catch the surge early and take a real pause, the kind that works in the middle of an argument.\n\nThen we look underneath. Anger often sits on top of grief, fear, shame, or old hurt, and it loses a lot of its force once those get some attention.'],
+    ['Anger and drinking',
+     'Alcohol lowers the threshold for almost everyone. If most of your worst moments happened after a few drinks, that&rsquo;s worth looking at directly, and it&rsquo;s work I do every week. See <a href="service-alcohol-counseling.html">alcohol counseling</a>.'],
+  ],
+  faq: withHeading('About anger counseling', [
+    ['Is this an anger management class?',
+     'No. This is private, one-to-one counseling. If a court or employer requires a specific certified class or a set number of hours, check their requirements first, and ask me whether what I offer will meet them.'],
+    ['My partner says I need this. I&rsquo;m not sure I agree.',
+     'That&rsquo;s a fine place to start. Come in and we&rsquo;ll look at it together. You may find the anger is about something that deserves attention in its own right.'],
+    ['Do you see teens for anger?',
+     'Older teens, yes, about 15 and up, when they want to work on it themselves. More on <a href="service-teen-counseling.html">counseling for older teens</a>.'],
+  ]),
+  formHead: 'Talk it through',
+  formBlurb: 'The consultation is free and confidential. I reply within one business day.',
+});
+
+focusPage({
+  file: 'service-codependency-family-counseling.html', crumb: 'Codependency & Families',
+  banner: 'town', bannerAlt: 'A small mountain town in a valley of turning aspens, Colorado',
+  title: 'Codependency & Family Addiction Counseling | Cool Bird',
+  description: 'Counseling for people who love someone with an addiction. Boundaries, enabling, and your own wellbeing. Colorado Springs or online anywhere in Colorado.',
+  name: 'Codependency and Family Counseling', serviceType: 'Codependency counseling',
+  h1: 'Codependency &amp; Loving Someone Who Uses',
+  lede: 'For partners, parents, and adult children of people who drink or use. You get to have support too, whether or not they ever get help.',
+  intro: [
+    'You check their location. You count the bottles. You&rsquo;ve covered for them with their boss, lent money you knew you wouldn&rsquo;t see again, and lain awake rehearsing the conversation that will finally get through.',
+    'When someone you love is in trouble with alcohol or drugs, your whole life can end up organized around theirs. That&rsquo;s what people usually mean by codependency.',
+  ],
+  sections: [
+    ['', 'It isn&rsquo;t a character flaw. It&rsquo;s what caring about someone looks like after years of crisis.', 'quote'],
+    ['What this work is',
+     'These are individual sessions for you. I don&rsquo;t need the person you&rsquo;re worried about to come in, agree they have a problem, or even know you&rsquo;re here. I&rsquo;ve spent my career on the treatment side of addiction, so I can tell you plainly what tends to help, what tends to backfire, and what is outside your control.'],
+    ['What we work on', [
+      'The difference between helping and enabling, in your actual situation',
+      'Boundaries you can hold, and what to do when they&rsquo;re tested',
+      'How to talk to them about their use in a way that has a chance of landing',
+      'The guilt, anger, and grief of watching someone you love change',
+      'Getting your own sleep, health, money, and friendships back',
+      'Deciding whether to stay, leave, or wait, on your own timeline',
+    ], 'band', 'You set the agenda. Most people start with whatever happened last weekend.'],
+    ['If you grew up with it',
+     'Adults who were raised around addiction often carry the same habits into every relationship: reading the room, keeping the peace, taking care of everyone first. If that sounds familiar, this is a good place to work on it, even if the person who drank is long gone.'],
+  ],
+  faq: withHeading('About codependency and family support', [
+    ['Can you make them get help?',
+     'No, and neither can you. That&rsquo;s the hard part. What you can do is change how you respond, which sometimes changes the whole pattern, and always changes how you feel.'],
+    ['Do you see couples or families together?',
+     'Usually not. This is one-to-one work. Once in a while I&rsquo;ll bring a partner or family member in for a single session, when a client asks for it and it makes clinical sense.'],
+    ['Should I also go to Al-Anon?',
+     'Many people find it helpful alongside counseling, and some don&rsquo;t. The <a href="resources.html">resources page</a> has meeting finders for Al-Anon and other groups.'],
+    ['What if they&rsquo;re in danger right now?',
+     'For a medical emergency or overdose, call 911. For a mental health crisis, call or text <a href="tel:988">988</a>, which also takes calls from worried family members.'],
+  ]),
+  formHead: 'This one is for you',
+  formBlurb: 'Tell me a little about what&rsquo;s going on. I reply within one business day, and the consultation is free.',
+});
+
+focusPage({
+  file: 'service-teen-counseling.html', crumb: 'Counseling for Older Teens',
+  banner: 'bloom', bannerAlt: 'Yellow wildflowers on a mountainside in the Colorado high country',
+  title: 'Counseling for Older Teens (15+) in Colorado | Cool Bird',
+  description: 'Counseling for older teens, 15 and up, who want to talk to someone about substance use, anxiety, low mood, grief, or anger. Colorado Springs or online.',
+  name: 'Counseling for Older Teens', serviceType: 'Counseling for older adolescents',
+  h1: 'Counseling for Older Teens',
+  lede: 'Most of my clients are adults. I also work with older teens, about 15 and up, when they want to talk to someone themselves.',
+  intro: [
+    'That last part matters. Counseling goes somewhere when the person in the chair chose to be there. So I take on teen clients when the teen is interested, not only the parent.',
+  ],
+  sections: [
+    ['', [
+      ['If you&rsquo;re the teenager', 'If you&rsquo;re reading this because you want to talk to someone, good. You don&rsquo;t need to have it figured out first.\n\nI&rsquo;m not going to lecture you, and I&rsquo;m not going to pretend I already know what&rsquo;s going on with you. What you tell me mostly stays with me. The exceptions are about safety, and I&rsquo;ll explain them before you say anything.'],
+      ['If you&rsquo;re the parent', 'You may have found a vape pen, smelled something on a jacket, or watched a kid who used to talk to you close the door and stay behind it.\n\nThe best first step is to ask whether they&rsquo;d be willing to talk to someone, and to show them this page. If they say yes, reach out. If they say no, you can still contact me and we&rsquo;ll talk through your options.'],
+    ], 'duo'],
+    ['What older teens come in for', [
+      'Vaping, cannabis, alcohol, or pills, from experimenting to &ldquo;it&rsquo;s gotten away from me&rdquo;',
+      'Anxiety, panic, and school pressure',
+      'Low mood, pulling away, or losing interest in things',
+      'Grief after the death of a parent, friend, grandparent, or pet',
+      'Anger, fights at home, and trouble at school',
+    ]],
+    ['How I work',
+     'The same way I work with adults: straight talk, no panic about substance use, and goals the client sets. I&rsquo;m a Licensed Addiction Counselor as well as a Licensed Professional Counselor, so I can tell the difference between experimenting and a problem that&rsquo;s forming, and I&rsquo;ll say which one I think I&rsquo;m seeing.'],
+    ['For parents: what stays private',
+     'Counseling only works if a teen can speak freely, so most of what&rsquo;s said in session stays there. Safety is the exception. If I&rsquo;m worried about your child&rsquo;s safety, you will hear from me. We go over exactly how this works together, with your teen in the room, before we start.'],
+  ],
+  faq: withHeading('About counseling for older teens', [
+    ['What ages do you see?',
+     'About 15 and up. Reach out with your teen&rsquo;s age and what&rsquo;s going on, and I&rsquo;ll tell you honestly whether I&rsquo;m a good fit. If I&rsquo;m not, I&rsquo;ll try to point you to someone who is.'],
+    ['My teen doesn&rsquo;t want to come. Now what?',
+     'Then I&rsquo;m probably not the right place to start, because I work with teens who want to be here. You&rsquo;re welcome to reach out anyway. I can suggest other options, including counselors who work mainly with adolescents and families.'],
+    ['Is it in person or online?',
+     'Either. Some teens open up more easily in the room, and some do better on a screen from their own bedroom. Both are available.'],
+    ['The school or a court asked for an evaluation.',
+     'That starts with a <a href="service-assessment.html">substance use and mental health assessment</a>, with written findings afterward. Check whether the school or court has specific requirements.'],
+  ]),
+  formHead: 'Start with a conversation',
+  formBlurb: 'Teens or parents can reach out. Please keep details brief here; we&rsquo;ll talk through the rest once we connect.',
+});
+
+const ONLINE_FAQ = [
+  ['Do you offer in-person sessions?',
+   'Yes. In-person sessions are available by appointment at my <a href="counseling-colorado-springs.html">office in Colorado Springs</a>. Everything else on this page is about meeting by video.'],
+  ['Can an assessment be done online?',
+   'Yes. The <a href="service-assessment.html">substance use and mental health assessment</a> is one 60&ndash;90 minute telehealth session, with written findings afterward. If a court or employer referred you, check whether they have any requirements about how the evaluation is done.'],
+  ['How private is a video session?',
+   'The platform is Zoom for Healthcare, and your side of the privacy is the room you pick. A closed door and headphones go a long way. So does a parked car.'],
+  ['How soon can I start?',
+   'Same-week openings are available. Send a note with a few windows that work for you and I&rsquo;ll reply within one business day with times that match.'],
+];
+
+const onlineRow = (href, name, meta, text, last) => `
+        <div class="doc-row"${last ? ' style="border-bottom:0"' : ''}>
+          <div class="doc-row__text">
+            <strong>${name}</strong>
+            <span>${meta}. ${text}</span>
+          </div>
+          <a class="tag" href="${href}">Details</a>
+        </div>`;
+
+pages.push({
+  file: 'online-therapy-colorado.html', crumb: 'Online Therapy in Colorado',
+  banner: 'canyon', bannerAlt: 'The Black Canyon of the Gunnison on Colorado&rsquo;s Western Slope',
+  title: 'Online Therapy Anywhere in Colorado | Cool Bird Counseling',
+  description: 'Online therapy and addiction counseling on Zoom for Healthcare for adults and older teens anywhere in Colorado, from Denver to the Western Slope. Same-week openings.',
+  schema: [{
+    '@type': 'Service', name: 'Online Therapy in Colorado',
+    provider: { '@id': SITE + '/#practice' },
+    areaServed: { '@type': 'State', name: 'Colorado' },
+    serviceType: 'Telehealth counseling',
+    url: SITE + '/online-therapy-colorado',
+    availableChannel: { '@type': 'ServiceChannel', name: 'Zoom for Healthcare',
+                        serviceUrl: SITE + '/contact' },
+  }, faqSchema(ONLINE_FAQ)],
+  body: `
+  <section class="page-head wrap">
+    <p class="eyebrow">Telehealth</p>
+    <h1>Online therapy from anywhere in Colorado.</h1>
+    <p class="lede">Online sessions happen over Zoom for Healthcare, so the commute from Durango is the same as the commute from Capitol Hill: none.</p>
+  </section>
+
+  <section class="section" style="padding-top:0">
+    <div class="wrap narrow stack">
+      <p>I&rsquo;m a Licensed Professional Counselor and Licensed Addiction Counselor in Colorado, and most of my sessions happen by video. If you&rsquo;re physically in Colorado at the time of the session, I can see you. If you&rsquo;d rather sit in the same room, I also have an <a href="counseling-colorado-springs.html">office in Colorado Springs</a>.</p>
+      <p>That covers a lot of ground. The Front Range, from Fort Collins down to Pueblo. Mountain towns where the closest counselor might be over a pass. The Western Slope, from Grand Junction to Durango. The Eastern Plains, where an hour each way to an office isn&rsquo;t unusual.</p>
+      <p>Same rates and the same counselor, wherever you log in from.</p>
+
+      <h2 style="margin-top:2.5rem">Why people choose video</h2>
+      <ul class="ticks">
+        <li>No drive, no waiting room, and nobody you know in the parking lot</li>
+        <li>A lunch-hour session fits in an actual lunch hour</li>
+        <li>Snow on the pass, a sick kid, or a car in the shop doesn&rsquo;t cancel the week</li>
+        <li>For a lot of people, hard things are easier to say from their own living room</li>
+      </ul>
+
+      <h2 style="margin-top:2.5rem">What you need on your end</h2>
+      <ul class="ticks">
+        <li>A private spot where you can talk freely. A home office works. So does a bedroom with the door shut, or a parked car between obligations.</li>
+        <li>A working internet connection and a phone or computer with a camera</li>
+        <li>To be in Colorado for the session itself. If you&rsquo;ll be traveling out of state on a session day, tell me ahead of time.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section--tint">
+    <div class="wrap narrow">
+      <h2 class="center">Everything I offer is available online</h2>
+      <div class="framed" style="margin-top:2rem">${[
+        onlineRow('service-individual-psychotherapy.html', 'Individual Psychotherapy', '45&ndash;60 minutes',
+          'Ongoing counseling for substance use, grief, depression, anxiety, trauma, anger, and codependency.'),
+        onlineRow('service-addiction-counseling.html', 'Addiction &amp; Substance Use Counseling', '45&ndash;60 minutes',
+          'Harm reduction or abstinence, with a Licensed Addiction Counselor.'),
+        onlineRow('service-grief-counseling.html', 'Grief Counseling', '45&ndash;60 minutes',
+          'Including loss to overdose or suicide.'),
+        onlineRow('service-pet-loss-grief.html', 'Pet Loss Grief Counseling', '45&ndash;60 minutes',
+          'After the death of a dog, cat, horse, or other companion animal.'),
+        onlineRow('service-assessment.html', 'Substance Use &amp; Mental Health Assessment', '60&ndash;90 minutes',
+          'Written findings and level-of-care recommendations.'),
+        onlineRow('service-clinical-supervision.html', 'Clinical Supervision', 'Rate on request',
+          'For graduate interns, pre-licensed clinicians, and peer recovery coaches.', true),
+      ].join('')}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap narrow stack">
+      <h2>Privacy on a video call</h2>
+      <p>Sessions run on Zoom for Healthcare, not the everyday version of Zoom. Intake forms and consents arrive by secure link before the first session, including a telehealth consent that covers what we do if a connection drops mid-sentence.</p>
+      <p>Please keep clinical details out of email and the contact form. Once we connect, we move to a secure channel.</p>
+      <p class="callout">
+        Not sure what a first session looks like on screen? <a href="blog-first-counseling-session.html">Here&rsquo;s the actual shape of it &rarr;</a>
+      </p>
+    </div>
+  </section>
+${faqBlock('Common questions', 'About online sessions', ONLINE_FAQ)}
+
+${contactForm('Pick a time that works', 'Mention a few windows that suit you and I&rsquo;ll send times that match.')}
+`,
+});
+
 /* ================================ FAQ ================================== */
 pages.push({
-  file: 'faq.html',
+  file: 'faq.html', crumb: 'FAQ',
   title: 'Counseling FAQ | Cool Bird Counseling, Colorado',
-  description: 'Costs, insurance, telehealth, first sessions, assessments, supervision, and crisis resources — straight answers about counseling with Kelly Faus, MA, LPC, LAC.',
-  schema: [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do you take insurance?", "acceptedAnswer": {"@type": "Answer", "text": "Network participation changes from time to time, so the honest answer is: ask me. Many people choose private pay because it allows for flexibility and confidentiality, free from restrictions, diagnoses, or other information on record with an insurance company."}}, {"@type": "Question", "name": "How much does a session cost?", "acceptedAnswer": {"@type": "Answer", "text": "Individual psychotherapy is $100 for a 45&ndash;60 minute session. A substance use and mental health assessment is $150 for a 60&ndash;90 minute session. Clinical supervision is quoted on request."}}, {"@type": "Question", "name": "Are sessions in person or online?", "acceptedAnswer": {"@type": "Answer", "text": "Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare. That means no commute and no waiting room, and it means I can see clients anywhere in Colorado \u2014 from Denver to the Western Slope."}}, {"@type": "Question", "name": "Do I have to want to quit drinking or using to work with you?", "acceptedAnswer": {"@type": "Answer", "text": "No. Abstinence is one good goal among several. If harm reduction is where you are, that is where we start. I am not going to hand you a verdict on your use before we have even talked about it."}}, {"@type": "Question", "name": "What happens in a first session?", "acceptedAnswer": {"@type": "Answer", "text": "Mostly history and orientation \u2014 what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything or explain everything up front."}}, {"@type": "Question", "name": "How long will I be in therapy?", "acceptedAnswer": {"@type": "Answer", "text": "Most people start weekly and taper as things steady out. Some people come for a few months around a specific crisis; others stay longer. You set the goals, and we revisit whether it is still working."}}, {"@type": "Question", "name": "Do you work with teenagers?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. I work with both adolescents and adults on substance use, grief, and mental health concerns."}}, {"@type": "Question", "name": "Can you provide a court-ordered assessment?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Substance use and mental health assessments are frequently requested by courts, probation, employers, and licensing boards. You receive written findings with level-of-care recommendations, released only where you authorize it in writing."}}, {"@type": "Question", "name": "Do you offer supervision for CAC certification?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. I supervise graduate interns, pre-licensed professionals, and peer recovery coaches, and CAC Core Curriculum credit is available where applicable."}}, {"@type": "Question", "name": "What if I am in crisis right now?", "acceptedAnswer": {"@type": "Answer", "text": "Call or text 988 to reach the Suicide & Crisis Lifeline, answered in Colorado 24 hours a day. If you are in immediate danger, call 911. This website is not a crisis service and messages here are not monitored around the clock."}}, {"@type": "Question", "name": "What is a Good Faith Estimate?", "acceptedAnswer": {"@type": "Answer", "text": "Under the No Surprises Act, clients who are uninsured or not using insurance have the right to a written estimate of expected costs before care begins. One is provided to qualifying clients and to anyone else on request."}}, {"@type": "Question", "name": "How do I get started?", "acceptedAnswer": {"@type": "Answer", "text": "Send a note through the contact page, email kelly@coolbirdcounseling.com, or call (303) 351-1068. I reply within one business day, and the consultation is free with no obligation to book."}}]}],
+  description: 'Costs, insurance, telehealth, first sessions, assessments, supervision, and crisis resources: straight answers about counseling with Kelly Faus, MA, LPC, LAC.',
+  schema: [{"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Do you take insurance?", "acceptedAnswer": {"@type": "Answer", "text": "Network participation changes from time to time, so the honest answer is: ask me. Many people choose private pay because it allows for flexibility and confidentiality, free from restrictions, diagnoses, or other information on record with an insurance company."}}, {"@type": "Question", "name": "How much does a session cost?", "acceptedAnswer": {"@type": "Answer", "text": "Individual psychotherapy is $100 for a 45 to 60 minute session. A substance use and mental health assessment is $150 for a 60 to 90 minute session. Clinical supervision is quoted on request."}}, {"@type": "Question", "name": "Are sessions in person or online?", "acceptedAnswer": {"@type": "Answer", "text": "All sessions are conducted virtually via Zoom for Healthcare. That means no commute and no waiting room, and it means I can see clients anywhere in Colorado, from Denver to the Western Slope."}}, {"@type": "Question", "name": "Do I have to want to quit drinking or using to work with you?", "acceptedAnswer": {"@type": "Answer", "text": "No. Abstinence is one good goal among several. If harm reduction is where you are, that is where we start. I am not going to hand you a verdict on your use before we have even talked about it."}}, {"@type": "Question", "name": "What happens in a first session?", "acceptedAnswer": {"@type": "Answer", "text": "Mostly history and orientation: what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything or explain everything up front."}}, {"@type": "Question", "name": "How long will I be in therapy?", "acceptedAnswer": {"@type": "Answer", "text": "Most people start weekly and taper as things steady out. Some people come for a few months around a specific crisis; others stay longer. You set the goals, and we revisit whether it is still working."}}, {"@type": "Question", "name": "Do you work with teenagers?", "acceptedAnswer": {"@type": "Answer", "text": "Most of my clients are adults. I also see older teens, about 15 and up, when they want to come in themselves."}}, {"@type": "Question", "name": "Can you provide a court-ordered assessment?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Substance use and mental health assessments are frequently requested by courts, probation, employers, and licensing boards. You receive written findings with level-of-care recommendations, released only where you authorize it in writing."}}, {"@type": "Question", "name": "Do you offer supervision for CAC certification?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. I supervise graduate interns, pre-licensed professionals, and peer recovery coaches, and CAC Core Curriculum credit is available where applicable."}}, {"@type": "Question", "name": "What if I am in crisis right now?", "acceptedAnswer": {"@type": "Answer", "text": "Call or text 988 to reach the Suicide & Crisis Lifeline, answered in Colorado 24 hours a day. If you are in immediate danger, call 911. This website is not a crisis service and messages here are not monitored around the clock."}}, {"@type": "Question", "name": "What is a Good Faith Estimate?", "acceptedAnswer": {"@type": "Answer", "text": "Under the No Surprises Act, clients who are uninsured or not using insurance have the right to a written estimate of expected costs before care begins. One is provided to qualifying clients and to anyone else on request."}}, {"@type": "Question", "name": "How do I get started?", "acceptedAnswer": {"@type": "Answer", "text": "Send a note through the contact page, email kelly@coolbirdcounseling.com, or call (303) 351-1068. I reply within one business day, and the consultation is free with no obligation to book."}}]}],
   body: `
   <section class="page-head wrap">
     <p class="eyebrow">FAQ</p>
     <h1>Questions people actually ask.</h1>
-    <p class="lede">If yours isn&rsquo;t here, just ask &mdash; I reply within one business day.</p>
+    <p class="lede">If yours isn&rsquo;t here, just ask. I reply within one business day.</p>
   </section>
 
   <section class="section" style="padding-top:0">
@@ -1268,7 +2240,7 @@ pages.push({
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">Are sessions in person or online?</h3>
-          <p style="font-size:.9375rem;margin:0">Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare. Telehealth means no commute and no waiting room, and it means I can see clients anywhere in Colorado &mdash; from Denver to the Western Slope.</p>
+          <p style="font-size:.9375rem;margin:0">Sessions are conducted in-person in Colorado Springs or virtually via Zoom for Healthcare. Telehealth means no commute and no waiting room, and it means I can see clients anywhere in Colorado, from Denver to the Western Slope. <a href="online-therapy-colorado.html">More on online sessions</a>.</p>
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">Do I have to want to quit drinking or using to work with you?</h3>
@@ -1276,7 +2248,7 @@ pages.push({
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">What happens in a first session?</h3>
-          <p style="font-size:.9375rem;margin:0">Mostly history and orientation &mdash; what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything or explain everything up front.</p>
+          <p style="font-size:.9375rem;margin:0">Mostly history and orientation: what brought you here, what you have already tried, what you want to be different, and how we will know it is working. You do not need to prepare anything or explain everything up front.</p>
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">How long will I be in therapy?</h3>
@@ -1284,7 +2256,7 @@ pages.push({
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">Do you work with teenagers?</h3>
-          <p style="font-size:.9375rem;margin:0">Yes. I work with both adolescents and adults on substance use, grief, and mental health concerns.</p>
+          <p style="font-size:.9375rem;margin:0">Most of my clients are adults. I also see older teens, about 15 and up, when they want to come in themselves.</p>
         </div>
         <div class="doc-row" style="display:block">
           <h3 style="font-size:1.125rem;margin-bottom:.35em">Can you provide a court-ordered assessment?</h3>
@@ -1409,6 +2381,22 @@ function mdToHtml(md) {
 }
 
 const POSTS = parsePosts();
+
+/* Each post points back to the service it belongs with. Posts Kelly adds
+   later fall back on their tags, then on the services overview. */
+const POST_SERVICE = {
+  'harm-reduction-or-abstinence':     ['service-addiction-counseling.html', 'addiction and substance use counseling'],
+  'first-counseling-session':         ['service-individual-psychotherapy.html', 'individual psychotherapy'],
+  'how-to-regulate-my-nervous-system':['service-individual-psychotherapy.html', 'individual psychotherapy'],
+};
+const serviceFor = (post) => {
+  if (POST_SERVICE[post.slug]) return POST_SERVICE[post.slug];
+  const tags = [].concat(post.tags || []).join(' ').toLowerCase();
+  if (/addiction|recovery|substance|harm reduction|alcohol|drug/.test(tags))
+    return ['service-addiction-counseling.html', 'addiction and substance use counseling'];
+  if (/grief|loss|bereave/.test(tags)) return ['service-grief-counseling.html', 'grief counseling'];
+  return ['services.html', 'services and rates'];
+};
 const prettyDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US',
   { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -1443,12 +2431,13 @@ POSTS.forEach(post => {
       ${mdToHtml(post.md)}
       <p class="callout" style="margin-top:3rem">
         Kelly Faus, MA, LPC, LAC is an addiction and mental health counselor serving clients in-person in Colorado Springs or
-        throughout Colorado by telehealth. <a href="contact.html">Book a free consultation &rarr;</a>
+        throughout Colorado by telehealth. More on <a href="${serviceFor(post)[0]}">${serviceFor(post)[1]}</a>,
+        or <a href="contact.html">book a free consultation &rarr;</a>
       </p>
     </div>
   </article>
 
-${contactForm('Start your journey today', 'A short conversation costs nothing and commits you to nothing.')}
+${contactForm('Start with a conversation', 'A short conversation costs nothing and commits you to nothing.')}
 `,
   });
 });
@@ -1463,7 +2452,7 @@ pages.push({
   <section class="page-head wrap">
     <p class="eyebrow">Blog</p>
     <h1>Notes from the practice.</h1>
-    <p class="lede">Plain writing on addiction, recovery, grief, and getting started &mdash; the things people ask about before they ever pick up the phone.</p>
+    <p class="lede">Plain writing on addiction, recovery, grief, and getting started: the things people ask about before they ever pick up the phone.</p>
   </section>
 
   <section class="section" style="padding-top:0">
@@ -1516,7 +2505,7 @@ pages.push({
       <p>
         The site uses Google Analytics to understand which pages people find useful. It records
         aggregate information such as page views, approximate region, and referring site, and it
-        sets a cookie in your browser to recognise repeat visits. Google Analytics does not store
+        sets a cookie in your browser to recognize repeat visits. Google Analytics does not store
         IP addresses, and this site runs it without advertising, remarketing, or demographic
         features enabled. Nothing it records identifies you personally or is tied to any clinical
         record. Browsers set to &ldquo;Do Not Track,&rdquo; and most ad or privacy blockers, will
@@ -1527,7 +2516,7 @@ pages.push({
       <ul class="ticks">
         <li>No advertising trackers, retargeting pixels, or third-party ad networks</li>
         <li>No sale or sharing of any information with data brokers</li>
-        <li>Nothing entered into the Safety Plan generator &mdash; that stays in your browser and is never transmitted</li>
+        <li>Nothing entered into the Safety Plan generator; that stays in your browser and is never transmitted</li>
       </ul>
 
       <h2>Email and the contact form</h2>
@@ -1660,7 +2649,7 @@ const clean = f => (f === 'index.html' ? '' : f.replace(/\.html$/, ''));
 const urlOf = f => SITE + '/' + clean(f);
 const priority = f => f === 'index.html' ? '1.0'
   : /^(services|contact|about)\.html$/.test(f) ? '0.9'
-  : /^service-/.test(f) ? '0.8'
+  : /^(service-|online-therapy-colorado|counseling-colorado-springs)/.test(f) ? '0.8'
   : /^(blog|faq|resources|documents|safety-plan)\.html$/.test(f) ? '0.7'
   : /^blog-/.test(f) ? '0.6' : '0.3';
 
@@ -1680,7 +2669,7 @@ fs.writeFileSync(path.join(OUT, 'robots.txt'),
 Allow: /
 Disallow: /admin/
 
-# AI crawlers are welcome — see /llms.txt for a structured summary
+# Answer-engine crawlers are welcome. See /llms.txt for a structured summary.
 User-agent: GPTBot
 Allow: /
 User-agent: ClaudeBot
@@ -1696,25 +2685,40 @@ Sitemap: ${SITE}/sitemap.xml
 fs.writeFileSync(path.join(OUT, 'llms.txt'),
 `# Cool Bird Counseling LLC
 
-> Addiction, grief, and mental health counseling for adolescents and adults in-person in Colorado Springs or throughout
+> Addiction, grief, and mental health counseling for adults and older teens in-person in Colorado Springs or throughout
 > Colorado by telehealth. Solo practice of Kelly R. Faus, MA, LPC, LAC.
 
 ## Practitioner
-Kelly R. Faus, MA, LPC, LAC — Licensed Professional Counselor and Licensed Addiction
+Kelly R. Faus, MA, LPC, LAC: Licensed Professional Counselor and Licensed Addiction
 Counselor in Colorado. Trained at Adams State University and the University of Northern
 Colorado. Gottman Method training, Levels 1 & 2. Previously served as Clinical Director at Denver
 Recovery Solutions and as a supervisor with Lost and Found Behavioral Wellness.
 
 ## Services and rates
-- Individual Psychotherapy — $100, 45–60 minutes: ${SITE}/service-individual-psychotherapy
-- Substance Use & Mental Health Assessment — $150, 60–90 minutes: ${SITE}/service-assessment
+- Individual Psychotherapy: $100, 45–60 minutes: ${SITE}/service-individual-psychotherapy
+- Substance Use & Mental Health Assessment: $150, 60–90 minutes: ${SITE}/service-assessment
 - Clinical Supervision (CAC Core Curriculum credit available), rate on request: ${SITE}/service-clinical-supervision
 
+## Focus areas (individual sessions, $100)
+- Addiction and substance use counseling, harm reduction or abstinence, with a Licensed Addiction Counselor: ${SITE}/service-addiction-counseling
+- Grief counseling, including loss to overdose or suicide: ${SITE}/service-grief-counseling
+- Pet loss grief counseling, after the death of a companion animal: ${SITE}/service-pet-loss-grief
+- Alcohol counseling, cutting back or quitting: ${SITE}/service-alcohol-counseling
+- Anxiety counseling: ${SITE}/service-anxiety-counseling
+- Depression counseling: ${SITE}/service-depression-counseling
+- Trauma counseling, including trauma tied to substance use: ${SITE}/service-trauma-counseling
+- Anger counseling: ${SITE}/service-anger-counseling
+- Codependency and support for families of people with addiction: ${SITE}/service-codependency-family-counseling
+- Counseling for older teens (15 and up): ${SITE}/service-teen-counseling
+- In-person counseling in Colorado Springs (815 S 25th St, Suite E, 80904), by appointment: ${SITE}/counseling-colorado-springs
+
 ## Key facts
-- Sessions are in-person in Colorado Springs or virtual via Zoom for Healthcare anywhere in Colorado
+- Sessions are in-person in Colorado Springs or virtual via Zoom for Healthcare anywhere in Colorado (Denver to the Western Slope): ${SITE}/online-therapy-colorado
+- Clients must be physically in Colorado at the time of a session
+- Same-week openings available; free consultation; reply within one business day
 - Private pay available; ask about current network participation
 - Works with substance use, grief, depression, anxiety, trauma, anger, and codependency
-- Adolescents and adults
+- Adults, and older teens (15 and up)
 - Good Faith Estimate provided to qualifying clients and on request
 
 ## Pages
@@ -1727,17 +2731,20 @@ Crisis: call or text 988 (Suicide & Crisis Lifeline). Emergencies: 911.
 This site is not a crisis service.
 `);
 
-/* Cloudflare Pages redirects — every URL from the old Google Sites build.
+/* Cloudflare Pages redirects: every URL from the old Google Sites build.
    Switch on at cutover; no existing link 404s. */
 fs.writeFileSync(path.join(OUT, '_redirects'),
 `# Old Google Sites URL -> new home. Everything else is already a clean URL on
 # Cloudflare Pages (/about serves about.html automatically), and 404.html at the
-# root is picked up natively — declaring either here causes a redirect loop.
+# root is picked up natively; declaring either here causes a redirect loop.
 /home    /    301
+# Retired page. The URL had been serving a copy of the 404 page with a 200.
+/service-on-demand-therapy    /services    301
 `);
 
 fs.writeFileSync(path.join(OUT, '404.html'), cleanLinks(page({
   file: '404.html',
+  noindex: true,
   title: 'Page not found | Cool Bird Counseling',
   description: 'That page has moved or no longer exists. Here is where to find what you were looking for.',
   body: `
@@ -1750,8 +2757,9 @@ fs.writeFileSync(path.join(OUT, '404.html'), cleanLinks(page({
     <div class="wrap narrow">
       <div class="framed">
         <ul class="ticks">
-          <li><a href="index.html">Home</a> &mdash; start here</li>
+          <li><a href="index.html">Home</a> (start here)</li>
           <li><a href="services.html">Services and rates</a></li>
+          <li><a href="service-addiction-counseling.html">Addiction counseling</a>, <a href="service-grief-counseling.html">grief counseling</a>, and <a href="online-therapy-colorado.html">online therapy across Colorado</a></li>
           <li><a href="about.html">About Kelly Faus</a></li>
           <li><a href="documents.html">Documents</a> and the <a href="safety-plan.html">Safety Plan generator</a></li>
           <li><a href="resources.html">Crisis and recovery resources</a></li>
@@ -1773,6 +2781,7 @@ fs.writeFileSync(path.join(OUT, '_headers'),
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self' https://therapistweb.design https://www.therapistweb.design http://localhost:*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -1794,7 +2803,7 @@ fs.writeFileSync(path.join(OUT, '_headers'),
   Cache-Control: public, max-age=604800
   Content-Type: application/manifest+json
 
-# The CMS is Kelly's, not the public's — keep it out of search results.
+# The CMS is Kelly's, not the public's, so keep it out of search results.
 /admin/*
   X-Robots-Tag: noindex, nofollow
 `);

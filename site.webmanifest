@@ -1,7 +1,7 @@
 {
   "name": "Cool Bird Counseling",
   "short_name": "Cool Bird",
-  "description": "Addiction, grief, and mental health counseling by telehealth throughout Colorado.",
+  "description": "Addiction, grief, and mental health counseling in Colorado Springs or by telehealth throughout Colorado.",
   "start_url": "/",
   "scope": "/",
   "display": "browser",

@@ -28,6 +28,6 @@
   Cache-Control: public, max-age=604800
   Content-Type: application/manifest+json
 
-# The CMS is Kelly's, not the public's — keep it out of search results.
+# The CMS is Kelly's, not the public's, so keep it out of search results.
 /admin/*
   X-Robots-Tag: noindex, nofollow

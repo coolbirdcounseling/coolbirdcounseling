@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /admin/
 
-# AI crawlers are welcome — see /llms.txt for a structured summary
+# Answer-engine crawlers are welcome. See /llms.txt for a structured summary.
 User-agent: GPTBot
 Allow: /
 User-agent: ClaudeBot
